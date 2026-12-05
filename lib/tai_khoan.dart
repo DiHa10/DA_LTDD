@@ -47,7 +47,7 @@ class TaiKhoan extends ChangeNotifier {
     return true;
   }
 
-  /// Bản demo không gửi được email, nên chỉ kiểm tra đúng email đã đăng ký.
+  /// Pinmo không gửi email, nên chỉ kiểm tra đúng email đã đăng ký.
   Future<bool> datLai(String email, String matKhau) async {
     if (!_dungEmail(email)) return false;
     await _ghi(_tao(email, matKhau));
