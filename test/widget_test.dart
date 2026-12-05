@@ -1,8 +1,10 @@
 import 'dart:convert';
 import 'dart:io';
+import 'dart:ui' as ui;
 
 import 'package:flutter_test/flutter_test.dart';
 import 'package:material_ui/material_ui.dart';
+import 'package:pinmo/chia_se.dart';
 import 'package:pinmo/co_so_du_lieu.dart';
 import 'package:pinmo/ke_hoach.dart';
 import 'package:pinmo/main.dart';
@@ -257,6 +259,54 @@ void main() {
     await db.suaChuyen(db.chuyenDi.single.copyWith(nganSach: 500000));
     expect(db.chuyenDi.single.nganSach, 500000);
     await db.dong();
+  });
+
+  test('tìm không dấu, yêu thích giữ khi sửa bài', () async {
+    expect(boDau('Phú Quốc ĐẸP'), 'phu quoc dep');
+    expect(khop('phu quoc', ['Đảo Phú Quốc']), isTrue);
+    expect(khop('quoc dao', ['Đảo Phú Quốc']), isTrue);
+    expect(khop('hue', ['Đảo Phú Quốc']), isFalse);
+    expect(khop('', ['x']), isTrue);
+
+    final db = await moTam();
+    addTearDown(db.dong);
+    await db.themChuyen(
+      chuyen('A', DateTime(2026, 5, 1), DateTime(2026, 5, 3)),
+    );
+    final id = db.chuyenDi.single.id!;
+    await db.themKhoanhKhac(anhChup(id, 'a.jpg', DateTime(2026, 5, 1), 'Biển'));
+    await db.luuNhatKy(
+      NhatKy(chuyenId: id, thoiGian: DateTime(2026, 5, 1), tieuDe: 'Bài'),
+    );
+    final k = db.khoanhKhac.single;
+    final n = db.nhatKy.single;
+    expect(k.yeuThich || n.yeuThich, isFalse);
+    await db.datYeuThich('khoanh_khac', k.id!, true);
+    await db.datYeuThich('nhat_ky', n.id!, true);
+    expect(db.khoanhKhac.single.yeuThich, isTrue);
+    // Sửa bài không làm mất dấu yêu thích.
+    await db.luuNhatKy(
+      NhatKy(id: n.id, chuyenId: id, thoiGian: n.thoiGian, tieuDe: 'Bài sửa'),
+    );
+    expect(db.nhatKy.single.yeuThich, isTrue);
+    await db.datYeuThich('nhat_ky', n.id!, false);
+    expect(db.nhatKy.single.yeuThich, isFalse);
+  });
+
+  testWidgets('cắt ảnh vuông để chia sẻ', (tester) async {
+    await tester.runAsync(() async {
+      final ghi = ui.PictureRecorder();
+      Canvas(ghi).drawRect(const Rect.fromLTWH(0, 0, 300, 200), Paint());
+      final anh = await ghi.endRecording().toImage(300, 200);
+      final png = await anh.toByteData(format: ui.ImageByteFormat.png);
+      final nguon = '${tam.path}/n.png', dich = '${tam.path}/v.png';
+      File(nguon).writeAsBytesSync(png!.buffer.asUint8List());
+      await catVuong(nguon, dich, canh: 100);
+      final d = await ui.ImageDescriptor.encoded(
+        await ui.ImmutableBuffer.fromUint8List(File(dich).readAsBytesSync()),
+      );
+      expect((d.width, d.height), (100, 100));
+    });
   });
 
   test('lịch trình, hành lý, chi tiêu; xóa chuyến xóa theo', () async {
@@ -665,5 +715,44 @@ void main() {
     expect(find.byType(BieuDoTron), findsOneWidget);
     expect(find.text('25%'), findsOneWidget);
     expect(find.text('75%'), findsOneWidget);
+  });
+
+  testWidgets('tìm kiếm và lọc yêu thích', (tester) async {
+    final hom = homNay();
+    final db = (await tester.runAsync(() async {
+      final db = await moTam();
+      await db.themChuyen(chuyen('Phú Quốc', hom, hom));
+      await db.themChuyen(chuyen('Huế', hom, hom));
+      final id = db.chuyenDi.first.id!;
+      await db.themKhoanhKhac(anhChup(id, 'a.jpg', hom, 'Bãi Sao'));
+      await db.themKhoanhKhac(anhChup(id, 'b.jpg', hom, 'Chợ đêm'));
+      return db;
+    }))!;
+    await moApp(tester, db);
+    await dsChuyen(tester);
+    await tester.tap(find.byTooltip('Tìm kiếm'));
+    await xong(tester);
+    await tester.enterText(find.byType(TextField), 'phu quoc');
+    await tester.pump();
+    expect(find.text('Chuyến đi (1)'), findsOneWidget);
+    expect(find.text('Phú Quốc'), findsOneWidget);
+    await tester.enterText(find.byType(TextField), 'bai sao');
+    await tester.pump();
+    expect(find.text('Ảnh (1)'), findsOneWidget);
+
+    // Đánh dấu yêu thích từ trang xem ảnh.
+    await tester.tap(find.bySemanticsLabel('Bãi Sao'));
+    await xong(tester);
+    await tester.tap(find.byTooltip('Yêu thích'));
+    await xong(tester);
+    expect(find.byTooltip('Bỏ yêu thích'), findsOneWidget);
+    tester.state<NavigatorState>(find.byType(Navigator)).pop();
+    await xong(tester);
+
+    await tester.enterText(find.byType(TextField), '');
+    await tester.tap(find.text('Chỉ yêu thích'));
+    await tester.pump();
+    expect(find.text('Ảnh (1)'), findsOneWidget);
+    expect(find.text('Chuyến đi (1)'), findsNothing);
   });
 }

@@ -4,6 +4,7 @@ import 'package:image_picker/image_picker.dart';
 import 'package:material_ui/material_ui.dart';
 
 import 'chi_tiet_chuyen.dart';
+import 'chia_se.dart';
 import 'co_so_du_lieu.dart';
 import 'mo_hinh.dart';
 import 'tien_ich.dart';
@@ -333,6 +334,12 @@ class XemNhatKy extends StatelessWidget {
         appBar: AppBar(
           title: const Text('Nhật ký'),
           actions: [
+            NutYeuThich('nhat_ky', n.id!, n.yeuThich),
+            IconButton(
+              tooltip: 'Chia sẻ',
+              onPressed: () => chiaSeNhatKy(context, n),
+              icon: const Icon(Icons.share_outlined),
+            ),
             IconButton(
               tooltip: 'Sửa bài',
               onPressed: () =>
@@ -421,6 +428,7 @@ class TheNhatKy extends StatelessWidget {
                     ),
                     Text(
                       [
+                        if (n.yeuThich) '⭐',
                         dinhDangGio(n.thoiGian),
                         if (_camXuc(n).isNotEmpty) _camXuc(n),
                         if (n.anh.length > 1) '${n.anh.length} ảnh',

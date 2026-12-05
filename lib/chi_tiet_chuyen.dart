@@ -2,6 +2,7 @@ import 'dart:io';
 
 import 'package:material_ui/material_ui.dart';
 
+import 'chia_se.dart';
 import 'chup_nhanh.dart';
 import 'co_so_du_lieu.dart';
 import 'ke_hoach.dart';
@@ -253,6 +254,12 @@ class _OAnh extends StatelessWidget {
               top: 4,
               child: Icon(Icons.menu_book, color: Colors.white, size: 18),
             ),
+          if (k.yeuThich)
+            const Positioned(
+              left: 4,
+              top: 4,
+              child: Icon(Icons.star, color: Color(0xFFFFB300), size: 18),
+            ),
         ],
       ),
     ),
@@ -283,6 +290,12 @@ class XemKhoanhKhac extends StatelessWidget {
       return Scaffold(
         appBar: AppBar(
           actions: [
+            NutYeuThich('khoanh_khac', k.id!, k.yeuThich),
+            IconButton(
+              tooltip: 'Chia sẻ',
+              onPressed: () => chiaSeKhoanhKhac(context, k),
+              icon: const Icon(Icons.share_outlined),
+            ),
             IconButton(
               tooltip: 'Xóa ảnh',
               onPressed: () => _xoa(context, k),

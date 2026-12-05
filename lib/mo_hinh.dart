@@ -116,6 +116,9 @@ class KhoanhKhac {
   /// Bài nhật ký đã viết từ ảnh này, null nếu chưa viết.
   final int? nhatKyId;
 
+  /// Chỉ đọc từ CSDL; đổi bằng [CoSoDuLieu.datYeuThich].
+  final bool yeuThich;
+
   const KhoanhKhac({
     this.id,
     required this.chuyenId,
@@ -124,6 +127,7 @@ class KhoanhKhac {
     required this.thoiGian,
     this.diaDiem = '',
     this.nhatKyId,
+    this.yeuThich = false,
   });
 
   Map<String, Object?> toMap() => {
@@ -144,6 +148,7 @@ class KhoanhKhac {
     thoiGian: DateTime.parse(m['thoi_gian'] as String),
     diaDiem: m['dia_diem'] as String,
     nhatKyId: m['nhat_ky_id'] as int?,
+    yeuThich: m['yeu_thich'] == 1,
   );
 }
 
@@ -165,6 +170,9 @@ class NhatKy {
   /// Tên các file ảnh, theo thứ tự hiển thị.
   final List<String> anh;
 
+  /// Chỉ đọc từ CSDL; đổi bằng [CoSoDuLieu.datYeuThich].
+  final bool yeuThich;
+
   const NhatKy({
     this.id,
     required this.chuyenId,
@@ -175,6 +183,7 @@ class NhatKy {
     this.tamTrang,
     this.thoiTiet,
     this.anh = const [],
+    this.yeuThich = false,
   });
 
   /// Không gồm [anh]: ảnh nằm ở bảng nhat_ky_anh.
@@ -199,6 +208,7 @@ class NhatKy {
     tamTrang: m['tam_trang'] as String?,
     thoiTiet: m['thoi_tiet'] as String?,
     anh: anh,
+    yeuThich: m['yeu_thich'] == 1,
   );
 }
 
@@ -369,4 +379,26 @@ Map<String, int> tongTheoDanhMuc(List<ChiTieu> ds) {
     kq[c.danhMuc] = (kq[c.danhMuc] ?? 0) + c.soTien;
   }
   return kq..removeWhere((_, v) => v == 0);
+}
+
+const _coDau =
+    'àáạảãâầấậẩẫăằắặẳẵèéẹẻẽêềếệểễìíịỉĩòóọỏõôồốộổỗơờớợởỡùúụủũưừứựửữỳýỵỷỹđ';
+const _khongDau =
+    'aaaaaaaaaaaaaaaaaeeeeeeeeeeeiiiiiooooooooooooooooouuuuuuuuuuuyyyyyd';
+
+/// Chữ thường, bỏ dấu tiếng Việt: "Phú Quốc" -> "phu quoc".
+String boDau(String s) {
+  final b = StringBuffer();
+  for (final ch in s.toLowerCase().split('')) {
+    final i = _coDau.indexOf(ch);
+    b.write(i < 0 ? ch : _khongDau[i]);
+  }
+  return b.toString();
+}
+
+/// Mọi từ trong [tuKhoa] đều có trong ít nhất một [truong], không phân biệt dấu.
+bool khop(String tuKhoa, List<String> truong) {
+  final tu = boDau(tuKhoa).split(RegExp(r'\s+')).where((t) => t.isNotEmpty);
+  final noi = boDau(truong.join(' '));
+  return tu.every(noi.contains);
 }

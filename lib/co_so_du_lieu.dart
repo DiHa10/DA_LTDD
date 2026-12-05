@@ -41,17 +41,19 @@ class CoSoDuLieu extends ChangeNotifier {
     final db = await f.openDatabase(
       duongDan ?? p.join(await f.getDatabasesPath(), 'pinmo.db'),
       options: OpenDatabaseOptions(
-        version: 4,
+        version: 5,
         onCreate: (db, _) async {
           await _taoV1(db);
           await _taoV2(db);
           await _taoV3(db);
           await _taoV4(db);
+          await _taoV5(db);
         },
         onUpgrade: (db, cu, _) async {
           if (cu < 2) await _taoV2(db);
           if (cu < 3) await _taoV3(db);
           if (cu < 4) await _taoV4(db);
+          if (cu < 5) await _taoV5(db);
         },
       ),
     );
@@ -136,6 +138,30 @@ class CoSoDuLieu extends ChangeNotifier {
         ngay TEXT NOT NULL
       )''');
   }
+
+  /// Giai đoạn 5: đánh dấu yêu thích ảnh và bài nhật ký.
+  static Future<void> _taoV5(Database db) async {
+    for (final b in ['khoanh_khac', 'nhat_ky']) {
+      await db.execute(
+        'ALTER TABLE $b ADD COLUMN yeu_thich INTEGER NOT NULL DEFAULT 0',
+      );
+    }
+  }
+
+  /// [bang] là 'khoanh_khac' hoặc 'nhat_ky'.
+  Future<void> datYeuThich(String bang, int id, bool yeuThich) async {
+    assert(bang == 'khoanh_khac' || bang == 'nhat_ky');
+    await _db.update(
+      bang,
+      {'yeu_thich': yeuThich ? 1 : 0},
+      where: 'id = ?',
+      whereArgs: [id],
+    );
+    await _docLai();
+  }
+
+  List<KhoanhKhac> get khoanhKhac => _khoanhKhac;
+  List<NhatKy> get nhatKy => _nhatKy;
 
   /// Bảng chỉ có dữ liệu chữ, xóa theo chuyến là đủ.
   static const _bangPhu = ['lich_trinh', 'hanh_ly', 'chi_tieu'];

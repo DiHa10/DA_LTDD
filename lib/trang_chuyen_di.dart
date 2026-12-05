@@ -8,6 +8,7 @@ import 'form_chuyen_di.dart';
 import 'mo_hinh.dart';
 import 'tai_khoan.dart';
 import 'tien_ich.dart';
+import 'tim_kiem.dart';
 
 Future<void> moForm(BuildContext context, [ChuyenDi? cu]) => Navigator.push(
   context,
@@ -71,7 +72,22 @@ class TrangChuyenDi extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     return Scaffold(
-      appBar: AppBar(title: const Text('Chuyến đi')),
+      appBar: AppBar(
+        title: const Text('Chuyến đi'),
+        actions: [
+          IconButton(
+            tooltip: 'Yêu thích',
+            onPressed: () =>
+                moTrang(context, const TrangTimKiem(chiYeuThich: true)),
+            icon: const Icon(Icons.star_border),
+          ),
+          IconButton(
+            tooltip: 'Tìm kiếm',
+            onPressed: () => moTrang(context, const TrangTimKiem()),
+            icon: const Icon(Icons.search),
+          ),
+        ],
+      ),
       floatingActionButton: FloatingActionButton.extended(
         onPressed: () => moForm(context),
         icon: const Icon(Icons.add),
