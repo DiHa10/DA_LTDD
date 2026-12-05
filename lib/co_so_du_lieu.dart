@@ -1,0 +1,304 @@
+import 'dart:io';
+
+import 'package:flutter/foundation.dart';
+import 'package:path/path.dart' as p;
+import 'package:path_provider/path_provider.dart';
+import 'package:sqflite/sqflite.dart';
+
+import 'mo_hinh.dart';
+
+late CoSoDuLieu csdl;
+
+class CoSoDuLieu extends ChangeNotifier {
+  final Database _db;
+
+  /// Thư mục chứa ảnh do app chép vào.
+  final String thuMucAnh;
+
+  List<ChuyenDi> _chuyenDi = const [];
+  List<KhoanhKhac> _khoanhKhac = const [];
+  List<NhatKy> _nhatKy = const [];
+
+  CoSoDuLieu._(this._db, this.thuMucAnh);
+
+  static int _dem = 0;
+
+  /// Test truyền [factory], [duongDan], [thuMucAnh] để không đụng dữ liệu thật.
+  static Future<CoSoDuLieu> mo({
+    DatabaseFactory? factory,
+    String? duongDan,
+    String? thuMucAnh,
+  }) async {
+    final f = factory ?? databaseFactory;
+    thuMucAnh ??= p.join(
+      (await getApplicationDocumentsDirectory()).path,
+      'anh',
+    );
+    await Directory(thuMucAnh).create(recursive: true);
+    final db = await f.openDatabase(
+      duongDan ?? p.join(await f.getDatabasesPath(), 'pinmo.db'),
+      options: OpenDatabaseOptions(
+        version: 3,
+        onCreate: (db, _) async {
+          await _taoV1(db);
+          await _taoV2(db);
+          await _taoV3(db);
+        },
+        onUpgrade: (db, cu, _) async {
+          if (cu < 2) await _taoV2(db);
+          if (cu < 3) await _taoV3(db);
+        },
+      ),
+    );
+    final c = CoSoDuLieu._(db, thuMucAnh);
+    await c._docLai();
+    return csdl = c;
+  }
+
+  static Future<void> _taoV1(Database db) => db.execute('''
+    CREATE TABLE chuyen_di(
+      id INTEGER PRIMARY KEY AUTOINCREMENT,
+      ten TEXT NOT NULL,
+      noi_den TEXT NOT NULL,
+      ngay_di TEXT NOT NULL,
+      ngay_ve TEXT NOT NULL,
+      anh_bia TEXT
+    )''');
+
+  /// Giai đoạn 2: chụp nhanh và nhật ký.
+  static Future<void> _taoV2(Database db) async {
+    await db.execute('''
+      CREATE TABLE khoanh_khac(
+        id INTEGER PRIMARY KEY AUTOINCREMENT,
+        chuyen_id INTEGER NOT NULL,
+        anh TEXT NOT NULL,
+        ghi_chu TEXT NOT NULL,
+        thoi_gian TEXT NOT NULL,
+        dia_diem TEXT NOT NULL,
+        nhat_ky_id INTEGER
+      )''');
+    await db.execute('''
+      CREATE TABLE nhat_ky(
+        id INTEGER PRIMARY KEY AUTOINCREMENT,
+        chuyen_id INTEGER NOT NULL,
+        thoi_gian TEXT NOT NULL,
+        tieu_de TEXT NOT NULL,
+        noi_dung TEXT NOT NULL,
+        dia_diem TEXT NOT NULL
+      )''');
+    await db.execute('''
+      CREATE TABLE nhat_ky_anh(
+        id INTEGER PRIMARY KEY AUTOINCREMENT,
+        nhat_ky_id INTEGER NOT NULL,
+        anh TEXT NOT NULL,
+        thu_tu INTEGER NOT NULL
+      )''');
+  }
+
+  /// Giai đoạn 3: tâm trạng và thời tiết của bài nhật ký.
+  static Future<void> _taoV3(Database db) async {
+    await db.execute('ALTER TABLE nhat_ky ADD COLUMN tam_trang TEXT');
+    await db.execute('ALTER TABLE nhat_ky ADD COLUMN thoi_tiet TEXT');
+  }
+
+  List<ChuyenDi> get chuyenDi => _chuyenDi;
+
+  /// Bài nhật ký của một chuyến, cũ nhất trước.
+  List<NhatKy> nhatKyCua(int chuyenId) =>
+      _nhatKy.where((n) => n.chuyenId == chuyenId).toList();
+
+  /// Ảnh chụp nhanh của một chuyến, mới nhất trước.
+  List<KhoanhKhac> khoanhKhacCua(int chuyenId) =>
+      _khoanhKhac.where((k) => k.chuyenId == chuyenId).toList();
+
+  ChuyenDi? timChuyen(int id) => _tim(_chuyenDi, (c) => c.id == id);
+
+  KhoanhKhac? timKhoanhKhac(int id) => _tim(_khoanhKhac, (k) => k.id == id);
+
+  NhatKy? timNhatKy(int id) => _tim(_nhatKy, (n) => n.id == id);
+
+  static T? _tim<T>(List<T> ds, bool Function(T) dung) {
+    for (final x in ds) {
+      if (dung(x)) return x;
+    }
+    return null;
+  }
+
+  String duongDanAnh(String ten) => p.join(thuMucAnh, ten);
+
+  Future<void> _docLai() async {
+    final chuyen = await _db.query('chuyen_di', orderBy: 'ngay_di, id');
+    final kk = await _db.query(
+      'khoanh_khac',
+      orderBy: 'thoi_gian DESC, id DESC',
+    );
+    final nk = await _db.query('nhat_ky', orderBy: 'thoi_gian, id');
+    final anhNk = <int, List<String>>{};
+    for (final r in await _db.query('nhat_ky_anh', orderBy: 'thu_tu')) {
+      (anhNk[r['nhat_ky_id'] as int] ??= []).add(r['anh'] as String);
+    }
+    _chuyenDi = List.unmodifiable(chuyen.map(ChuyenDi.fromMap));
+    _khoanhKhac = List.unmodifiable(kk.map(KhoanhKhac.fromMap));
+    _nhatKy = List.unmodifiable(
+      nk.map((m) => NhatKy.fromMap(m, anhNk[m['id']] ?? const [])),
+    );
+    notifyListeners();
+  }
+
+  Future<void> themChuyen(ChuyenDi c) async {
+    await _db.insert('chuyen_di', c.toMap()..remove('id'));
+    await _docLai();
+  }
+
+  Future<void> suaChuyen(ChuyenDi c) async {
+    final cu = timChuyen(c.id!);
+    await _db.update(
+      'chuyen_di',
+      c.toMap(),
+      where: 'id = ?',
+      whereArgs: [c.id],
+    );
+    // Chỉ xóa ảnh cũ sau khi đã lưu xong bản mới.
+    if (cu?.anhBia != c.anhBia) await xoaAnh(cu?.anhBia);
+    await _docLai();
+  }
+
+  /// Xóa chuyến cùng ảnh chụp nhanh, nhật ký và mọi file ảnh của nó.
+  Future<void> xoaChuyen(ChuyenDi c) async {
+    final anh = <String?>[c.anhBia];
+    await _db.transaction((t) async {
+      final nk = '(SELECT id FROM nhat_ky WHERE chuyen_id = ?)';
+      for (final r in await t.query(
+        'khoanh_khac',
+        columns: ['anh'],
+        where: 'chuyen_id = ?',
+        whereArgs: [c.id],
+      )) {
+        anh.add(r['anh'] as String);
+      }
+      for (final r in await t.query(
+        'nhat_ky_anh',
+        columns: ['anh'],
+        where: 'nhat_ky_id IN $nk',
+        whereArgs: [c.id],
+      )) {
+        anh.add(r['anh'] as String);
+      }
+      await t.delete(
+        'nhat_ky_anh',
+        where: 'nhat_ky_id IN $nk',
+        whereArgs: [c.id],
+      );
+      await t.delete('nhat_ky', where: 'chuyen_id = ?', whereArgs: [c.id]);
+      await t.delete('khoanh_khac', where: 'chuyen_id = ?', whereArgs: [c.id]);
+      await t.delete('chuyen_di', where: 'id = ?', whereArgs: [c.id]);
+    });
+    // File chỉ xóa sau khi dữ liệu đã xóa xong.
+    for (final a in anh) {
+      await xoaAnh(a);
+    }
+    await _docLai();
+  }
+
+  /// [k.anh] phải là file đã chép vào app bằng [luuAnh].
+  Future<void> themKhoanhKhac(KhoanhKhac k) async {
+    await _db.insert('khoanh_khac', k.toMap()..remove('id'));
+    await _docLai();
+  }
+
+  /// Bài nhật ký viết từ ảnh vẫn giữ bản sao ảnh riêng nên không bị mất.
+  Future<void> xoaKhoanhKhac(KhoanhKhac k) async {
+    await _db.delete('khoanh_khac', where: 'id = ?', whereArgs: [k.id]);
+    await xoaAnh(k.anh);
+    await _docLai();
+  }
+
+  /// Thêm hoặc sửa bài [n]. Ảnh trong [n.anh] phải đã chép vào app.
+  /// [tu]: ảnh chụp nhanh mà bài được viết từ đó, sẽ được đánh dấu.
+  /// Ảnh của bản cũ không còn dùng sẽ bị xóa sau khi lưu xong.
+  Future<void> luuNhatKy(NhatKy n, {KhoanhKhac? tu}) async {
+    final cu = n.id == null ? null : timNhatKy(n.id!);
+    await _db.transaction((t) async {
+      var id = n.id;
+      if (id == null) {
+        id = await t.insert('nhat_ky', n.toMap());
+      } else {
+        await t.update('nhat_ky', n.toMap(), where: 'id = ?', whereArgs: [id]);
+        await t.delete('nhat_ky_anh', where: 'nhat_ky_id = ?', whereArgs: [id]);
+      }
+      for (var i = 0; i < n.anh.length; i++) {
+        await t.insert('nhat_ky_anh', {
+          'nhat_ky_id': id,
+          'anh': n.anh[i],
+          'thu_tu': i,
+        });
+      }
+      if (tu != null) {
+        await t.update(
+          'khoanh_khac',
+          {'nhat_ky_id': id},
+          where: 'id = ?',
+          whereArgs: [tu.id],
+        );
+      }
+    });
+    for (final a in cu?.anh ?? const <String>[]) {
+      if (!n.anh.contains(a)) await xoaAnh(a);
+    }
+    await _docLai();
+  }
+
+  /// Xóa bài và ảnh của bài; ảnh chụp nhanh gốc thì giữ lại.
+  Future<void> xoaNhatKy(NhatKy n) async {
+    await _db.transaction((t) async {
+      await t.delete('nhat_ky_anh', where: 'nhat_ky_id = ?', whereArgs: [n.id]);
+      await t.delete('nhat_ky', where: 'id = ?', whereArgs: [n.id]);
+      await t.update(
+        'khoanh_khac',
+        {'nhat_ky_id': null},
+        where: 'nhat_ky_id = ?',
+        whereArgs: [n.id],
+      );
+    });
+    for (final a in n.anh) {
+      await xoaAnh(a);
+    }
+    await _docLai();
+  }
+
+  /// Chép ảnh từ [nguon] vào thư mục của app, trả về tên file mới.
+  Future<String> luuAnh(String nguon) async {
+    // Thêm số đếm: chép nhiều ảnh liền nhau có thể trùng micro giây.
+    final ten =
+        'a${DateTime.now().microsecondsSinceEpoch}_${_dem++}'
+        '${p.extension(nguon).toLowerCase()}';
+    await File(nguon).copy(duongDanAnh(ten));
+    return ten;
+  }
+
+  Future<void> xoaAnh(String? ten) async {
+    if (ten == null) return;
+    final f = File(duongDanAnh(ten));
+    if (await f.exists()) await f.delete();
+  }
+
+  /// Xóa mọi dữ liệu và toàn bộ ảnh của app.
+  Future<void> xoaHet() async {
+    await _db.transaction((t) async {
+      for (final bang in [
+        'nhat_ky_anh',
+        'nhat_ky',
+        'khoanh_khac',
+        'chuyen_di',
+      ]) {
+        await t.delete(bang);
+      }
+    });
+    final thuMuc = Directory(thuMucAnh);
+    if (await thuMuc.exists()) await thuMuc.delete(recursive: true);
+    await thuMuc.create(recursive: true);
+    await _docLai();
+  }
+
+  Future<void> dong() => _db.close();
+}

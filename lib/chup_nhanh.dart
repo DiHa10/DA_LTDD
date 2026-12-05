@@ -1,0 +1,468 @@
+import 'dart:io';
+
+import 'package:camera/camera.dart';
+import 'package:flutter/services.dart';
+import 'package:material_ui/material_ui.dart';
+
+import 'chi_tiet_chuyen.dart';
+import 'co_so_du_lieu.dart';
+import 'form_chuyen_di.dart';
+import 'mo_hinh.dart';
+import 'tien_ich.dart';
+import 'trang_chuyen_di.dart';
+
+/// Chụp nhanh kiểu Locket: khung vuông, ghi chú ngắn, tự gắn giờ và địa điểm.
+/// [trangDau]: là màn hình mở đầu, có chọn chuyến, tài khoản, lịch sử.
+/// Ngược lại chụp vào chuyến [chuyenId] rồi quay về.
+class ChupNhanh extends StatefulWidget {
+  final int? chuyenId;
+  final bool trangDau;
+  const ChupNhanh({super.key, this.chuyenId, this.trangDau = false});
+
+  @override
+  State<ChupNhanh> createState() => _ChupNhanhState();
+}
+
+class _ChupNhanhState extends State<ChupNhanh> with WidgetsBindingObserver {
+  List<CameraDescription> _ds = const [];
+  int _chon = 0;
+  CameraController? _cam;
+  String? _loi;
+  XFile? _anh;
+  DateTime? _luc;
+  bool _dangLuu = false;
+
+  /// Hộp hỏi quyền cũng làm app inactive; cờ này chặn mở camera hai lần.
+  bool _dangMo = false;
+
+  /// Đang mở trang khác đè lên: tắt camera, không tự mở lại.
+  bool _biChe = false;
+  FlashMode _flash = FlashMode.off;
+  late int? _chuyenId = widget.chuyenId;
+  final _ghiChu = TextEditingController();
+  final _diaDiem = TextEditingController();
+
+  /// Chuyến đang chọn; chuyến đã bị xóa thì quay về chuyến mặc định.
+  ChuyenDi? get _chuyen =>
+      (_chuyenId == null ? null : csdl.timChuyen(_chuyenId!)) ??
+      (widget.trangDau ? chuyenMacDinh(csdl.chuyenDi, homNay()) : null);
+
+  @override
+  void initState() {
+    super.initState();
+    WidgetsBinding.instance.addObserver(this);
+    _moCamera();
+  }
+
+  @override
+  void dispose() {
+    WidgetsBinding.instance.removeObserver(this);
+    _cam?.dispose();
+    _ghiChu.dispose();
+    _diaDiem.dispose();
+    super.dispose();
+  }
+
+  // Trả camera cho hệ thống khi app ra nền, mở lại khi quay vào.
+  @override
+  void didChangeAppLifecycleState(AppLifecycleState s) {
+    if (s == AppLifecycleState.inactive) {
+      _tatCamera();
+    } else if (s == AppLifecycleState.resumed &&
+        _cam == null &&
+        !_dangMo &&
+        !_biChe) {
+      _moCamera();
+    }
+  }
+
+  void _tatCamera() {
+    final c = _cam;
+    _cam = null;
+    c?.dispose();
+    if (mounted) setState(() {});
+  }
+
+  /// Mở trang khác: tắt camera trong lúc đó để không giữ camera chạy nền.
+  Future<void> _sang(Widget trang) async {
+    _biChe = true;
+    _tatCamera();
+    await moTrang(context, trang);
+    _biChe = false;
+    if (mounted && _cam == null) await _moCamera();
+  }
+
+  Future<void> _moCamera() async {
+    if (_dangMo) return;
+    _dangMo = true;
+    try {
+      if (_ds.isEmpty) _ds = await availableCameras();
+      if (_ds.isEmpty) {
+        setState(() => _loi = 'Máy không có camera.');
+        return;
+      }
+      final c = CameraController(
+        _ds[_chon],
+        ResolutionPreset.high,
+        enableAudio: false,
+      );
+      await c.initialize();
+      if (!mounted || _biChe) return await c.dispose();
+      await c.setFlashMode(_flash).catchError((_) {});
+      final cu = _cam;
+      setState(() {
+        _cam = c;
+        _loi = null;
+      });
+      await cu?.dispose();
+    } on CameraException catch (e) {
+      if (!mounted) return;
+      setState(
+        () => _loi =
+            e.code.contains('AccessDenied') || e.code.contains('ermission')
+            ? 'Pinmo chưa được dùng camera.\n'
+                  'Vào Cài đặt > Ứng dụng > Pinmo > Quyền để cho phép.'
+            : 'Không mở được camera: ${e.description ?? e.code}',
+      );
+    } catch (e) {
+      if (mounted) setState(() => _loi = 'Không mở được camera.');
+    } finally {
+      _dangMo = false;
+    }
+  }
+
+  Future<void> _doiCamera() async {
+    if (_ds.length < 2) return;
+    _chon = (_chon + 1) % _ds.length;
+    await _moCamera();
+  }
+
+  static const _flashTiep = {
+    FlashMode.off: FlashMode.auto,
+    FlashMode.auto: FlashMode.always,
+    FlashMode.always: FlashMode.off,
+  };
+
+  Future<void> _doiFlash() async {
+    final moi = _flashTiep[_flash]!;
+    final c = _cam;
+    // Camera trước thường không có flash: báo lỗi và giữ nguyên.
+    if (c != null && !await thu(context, () => c.setFlashMode(moi))) return;
+    setState(() => _flash = moi);
+  }
+
+  Future<void> _chup() async {
+    final c = _cam;
+    final chuyen = _chuyen;
+    if (c == null || c.value.isTakingPicture || chuyen == null) return;
+    await thu(context, () async {
+      final f = await c.takePicture();
+      _ghiChu.clear();
+      _diaDiem.text = chuyen.noiDen;
+      setState(() {
+        _anh = f;
+        _luc = DateTime.now();
+      });
+    });
+  }
+
+  Future<void> _chonChuyen() async {
+    final hom = homNay();
+    final id = await showModalBottomSheet<int>(
+      context: context,
+      builder: (context) => SafeArea(
+        child: ListView(
+          shrinkWrap: true,
+          children: [
+            const ListTile(title: Text('Chụp vào chuyến')),
+            for (final c in csdl.chuyenDi.reversed)
+              ListTile(
+                selected: c.id == _chuyen?.id,
+                leading: const Icon(Icons.luggage_outlined),
+                title: Text(c.ten),
+                subtitle: Text(nhanTrangThai(c, hom)),
+                onTap: () => Navigator.pop(context, c.id),
+              ),
+          ],
+        ),
+      ),
+    );
+    if (id != null) setState(() => _chuyenId = id);
+  }
+
+  void _chupLai() {
+    final f = _anh;
+    setState(() => _anh = null);
+    if (f != null) File(f.path).delete().ignore();
+  }
+
+  Future<void> _luu() async {
+    final f = _anh;
+    if (f == null || _dangLuu) return;
+    setState(() => _dangLuu = true);
+    String? daChep;
+    final chuyen = _chuyen;
+    if (chuyen == null) return;
+    final ok = await thu(context, () async {
+      daChep = await csdl.luuAnh(f.path);
+      await csdl.themKhoanhKhac(
+        KhoanhKhac(
+          chuyenId: chuyen.id!,
+          anh: daChep!,
+          ghiChu: _ghiChu.text.trim(),
+          thoiGian: _luc!,
+          diaDiem: _diaDiem.text.trim(),
+        ),
+      );
+    });
+    if (!ok) await csdl.xoaAnh(daChep);
+    File(f.path).delete().ignore();
+    if (!mounted) return;
+    setState(() {
+      _dangLuu = false;
+      if (ok) _anh = null;
+    });
+    if (ok && !widget.trangDau) {
+      Navigator.pop(context);
+    } else if (ok) {
+      baoLoi(context, 'Đã lưu vào ${chuyen.ten}');
+    }
+  }
+
+  Widget _khung() {
+    final c = _cam;
+    final Widget ben;
+    if (_chuyen == null) {
+      ben = Center(
+        child: FilledButton.icon(
+          onPressed: () => _sang(const FormChuyenDi()),
+          icon: const Icon(Icons.add),
+          label: const Text('Tạo chuyến đi đầu tiên'),
+        ),
+      );
+    } else if (_anh != null) {
+      ben = Image.file(File(_anh!.path), fit: BoxFit.cover);
+    } else if (_loi != null) {
+      ben = Center(
+        child: Padding(
+          padding: const EdgeInsets.all(24),
+          child: Text(
+            _loi!,
+            textAlign: TextAlign.center,
+            style: const TextStyle(color: Colors.white),
+          ),
+        ),
+      );
+    } else if (c == null || !c.value.isInitialized) {
+      ben = const Center(child: CircularProgressIndicator());
+    } else {
+      // Preview dọc có tỉ lệ 1 / aspectRatio; phủ kín khung vuông.
+      ben = FittedBox(
+        fit: BoxFit.cover,
+        clipBehavior: Clip.hardEdge,
+        child: SizedBox(
+          width: 100,
+          height: 100 * c.value.aspectRatio,
+          child: CameraPreview(c),
+        ),
+      );
+    }
+    return AspectRatio(
+      aspectRatio: 1,
+      child: ClipRRect(
+        borderRadius: BorderRadius.circular(40),
+        child: ColoredBox(color: Colors.white10, child: ben),
+      ),
+    );
+  }
+
+  Widget _nutChup(ColorScheme mau) => Semantics(
+    button: true,
+    label: 'Chụp',
+    child: GestureDetector(
+      onTap: _chup,
+      child: Container(
+        width: 84,
+        height: 84,
+        decoration: BoxDecoration(
+          shape: BoxShape.circle,
+          border: Border.all(color: const Color(0xFFFFC94D), width: 5),
+        ),
+        padding: const EdgeInsets.all(5),
+        child: const DecoratedBox(
+          decoration: BoxDecoration(
+            shape: BoxShape.circle,
+            color: Colors.white,
+          ),
+        ),
+      ),
+    ),
+  );
+
+  Widget _hangNut(ColorScheme mau) => Row(
+    mainAxisAlignment: MainAxisAlignment.spaceEvenly,
+    children: [
+      IconButton(
+        tooltip: 'Đèn flash',
+        onPressed: _cam == null ? null : _doiFlash,
+        icon: Icon(switch (_flash) {
+          FlashMode.auto => Icons.flash_auto,
+          FlashMode.always => Icons.flash_on,
+          _ => Icons.flash_off,
+        }, size: 30),
+      ),
+      _nutChup(mau),
+      IconButton(
+        tooltip: 'Đổi camera',
+        onPressed: _ds.length < 2 ? null : _doiCamera,
+        icon: const Icon(Icons.flip_camera_android, size: 30),
+      ),
+    ],
+  );
+
+  List<Widget> _sauKhiChup() => [
+    TextField(
+      controller: _ghiChu,
+      maxLength: 60,
+      textCapitalization: TextCapitalization.sentences,
+      decoration: const InputDecoration(
+        labelText: 'Ghi chú',
+        hintText: 'Đang nghĩ gì?',
+      ),
+    ),
+    const SizedBox(height: 8),
+    TextField(
+      controller: _diaDiem,
+      textCapitalization: TextCapitalization.words,
+      decoration: const InputDecoration(
+        labelText: 'Ở đâu?',
+        prefixIcon: Icon(Icons.place_outlined),
+      ),
+    ),
+    const SizedBox(height: 8),
+    Text(
+      '${dinhDangGio(_luc!)} · ${dinhDangNgay(_luc!)}',
+      textAlign: TextAlign.center,
+    ),
+    const SizedBox(height: 16),
+    Row(
+      spacing: 12,
+      children: [
+        Expanded(
+          child: OutlinedButton(
+            onPressed: _dangLuu ? null : _chupLai,
+            child: const Text('Chụp lại'),
+          ),
+        ),
+        Expanded(
+          child: FilledButton(
+            onPressed: _dangLuu ? null : _luu,
+            child: const Text('Lưu'),
+          ),
+        ),
+      ],
+    ),
+  ];
+
+  /// Thanh trên của màn hình mở đầu: chuyến đi, chọn chuyến, tài khoản.
+  Widget _thanhTren(ChuyenDi? chuyen) => Padding(
+    padding: const EdgeInsets.fromLTRB(8, 8, 8, 16),
+    child: Row(
+      children: [
+        IconButton.filledTonal(
+          tooltip: 'Chuyến đi',
+          onPressed: () => _sang(const TrangChuyenDi()),
+          icon: const Icon(Icons.luggage_outlined),
+        ),
+        Expanded(
+          child: Center(
+            child: chuyen == null
+                ? const SizedBox()
+                : ActionChip(
+                    avatar: const Icon(Icons.push_pin, size: 18),
+                    label: Text(
+                      '${chuyen.ten} ▾',
+                      overflow: TextOverflow.ellipsis,
+                    ),
+                    onPressed: _anh == null ? _chonChuyen : null,
+                  ),
+          ),
+        ),
+        const MenuTaiKhoan(),
+      ],
+    ),
+  );
+
+  /// "Lịch sử": bấm hoặc vuốt lên để xem ảnh của chuyến đang chọn.
+  Widget _lichSu(ChuyenDi chuyen) {
+    void mo() => _sang(TrangChiTiet(chuyen.id!));
+    return GestureDetector(
+      behavior: HitTestBehavior.opaque,
+      onTap: mo,
+      onVerticalDragEnd: (d) {
+        if ((d.primaryVelocity ?? 0) < -200) mo();
+      },
+      child: const Padding(
+        padding: EdgeInsets.all(16),
+        child: Column(
+          children: [
+            Text('Lịch sử', style: TextStyle(fontWeight: FontWeight.w700)),
+            Icon(Icons.keyboard_arrow_down),
+          ],
+        ),
+      ),
+    );
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final mau = Theme.of(context).colorScheme;
+    return Theme(
+      data: ThemeData(
+        colorScheme: ColorScheme.fromSeed(
+          seedColor: mau.primary,
+          brightness: Brightness.dark,
+        ),
+        inputDecorationTheme: const InputDecorationTheme(
+          border: OutlineInputBorder(),
+        ),
+      ),
+      child: ListenableBuilder(
+        listenable: csdl,
+        builder: (context, _) {
+          final chuyen = _chuyen;
+          final mauTo = Theme.of(context).colorScheme;
+          // Nền đen: chữ thanh trạng thái phải màu sáng.
+          return AnnotatedRegion<SystemUiOverlayStyle>(
+            value: SystemUiOverlayStyle.light,
+            child: Scaffold(
+              backgroundColor: Colors.black,
+              appBar: widget.trangDau
+                  ? null
+                  : AppBar(
+                      backgroundColor: Colors.black,
+                      title: Text(chuyen?.ten ?? ''),
+                    ),
+              body: SafeArea(
+                child: ListView(
+                  padding: const EdgeInsets.symmetric(horizontal: 16),
+                  children: [
+                    if (widget.trangDau) _thanhTren(chuyen),
+                    _khung(),
+                    const SizedBox(height: 24),
+                    if (_anh != null)
+                      ..._sauKhiChup()
+                    else if (chuyen != null) ...[
+                      _hangNut(mauTo),
+                      if (widget.trangDau) _lichSu(chuyen),
+                    ],
+                  ],
+                ),
+              ),
+            ),
+          );
+        },
+      ),
+    );
+  }
+}

@@ -1,0 +1,35 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1024 1024" width="1024" height="1024">
+  <defs>
+    <linearGradient id="nen" x1="0" y1="0" x2="0" y2="1">
+      <stop offset="0" stop-color="#CDEEFB"/>
+      <stop offset="1" stop-color="#8FD3F2"/>
+    </linearGradient>
+    <clipPath id="ong-kinh"><circle cx="512" cy="560" r="188"/></clipPath>
+  </defs>
+
+  <!-- Nền -->
+  <rect width="1024" height="1024" rx="224" fill="url(#nen)"/>
+
+  <!-- Thân máy ảnh -->
+  <rect x="356" y="232" width="200" height="110" rx="36" fill="#FFFFFF"/>
+  <rect x="152" y="300" width="720" height="500" rx="112" fill="#FFFFFF"/>
+  <circle cx="770" cy="382" r="26" fill="#8FD3F2"/>
+
+  <!-- Ống kính: cảnh biển bên trong -->
+  <circle cx="512" cy="560" r="214" fill="#4FB3E0"/>
+  <g clip-path="url(#ong-kinh)">
+    <rect x="300" y="360" width="424" height="420" fill="#EAF8FE"/>
+    <circle cx="598" cy="488" r="46" fill="#FFD166"/>
+    <path d="M300 612 q53 -26 106 0 t106 0 t106 0 t106 0 V780 H300 Z" fill="#8ED4F2"/>
+    <path d="M300 656 q53 -26 106 0 t106 0 t106 0 t106 0 V780 H300 Z" fill="#4FB3E0"/>
+    <ellipse cx="452" cy="742" rx="150" ry="52" fill="#F6E3B4"/>
+    <!-- Cây dừa -->
+    <path d="M440 728 C450 640 456 560 476 482" fill="none" stroke="#8B5E3C" stroke-width="18" stroke-linecap="round"/>
+    <g fill="#2FA36F">
+      <path d="M476 482 C430 452 386 462 360 500 C400 482 440 482 476 482 Z"/>
+      <path d="M476 482 C450 430 410 414 372 424 C414 440 448 456 476 482 Z"/>
+      <path d="M476 482 C500 430 548 418 586 436 C544 444 506 458 476 482 Z"/>
+      <path d="M476 482 C526 466 572 480 594 522 C556 500 518 490 476 482 Z"/>
+    </g>
+  </g>
+</svg>

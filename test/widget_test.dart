@@ -1,0 +1,506 @@
+import 'dart:convert';
+import 'dart:io';
+
+import 'package:flutter_test/flutter_test.dart';
+import 'package:material_ui/material_ui.dart';
+import 'package:pinmo/co_so_du_lieu.dart';
+import 'package:pinmo/main.dart';
+import 'package:pinmo/mo_hinh.dart';
+import 'package:pinmo/tai_khoan.dart';
+import 'package:shared_preferences/shared_preferences.dart';
+import 'package:sqflite_common_ffi/sqflite_ffi.dart';
+
+late Directory tam;
+
+/// Cơ sở dữ liệu tạm, chạy cùng luồng để widget test không bị treo.
+Future<CoSoDuLieu> moTam() => CoSoDuLieu.mo(
+  factory: databaseFactoryFfiNoIsolate,
+  duongDan: inMemoryDatabasePath,
+  thuMucAnh: tam.path,
+);
+
+ChuyenDi chuyen(String ten, DateTime di, DateTime ve, {String? anh}) =>
+    ChuyenDi(ten: ten, noiDen: 'Việt Nam', ngayDi: di, ngayVe: ve, anhBia: anh);
+
+void main() {
+  sqfliteFfiInit();
+
+  setUp(() {
+    tam = Directory.systemTemp.createTempSync('pinmo_test');
+    SharedPreferences.setMockInitialValues({
+      'tai_khoan': jsonEncode({'email': 'an@test.vn', 'dangNhap': true}),
+    });
+  });
+  tearDown(() => tam.deleteSync(recursive: true));
+
+  test('trạng thái chuyến đi theo ngày', () {
+    final c = chuyen('A', DateTime(2026, 12, 10), DateTime(2026, 12, 12));
+    expect(c.trangThai(DateTime(2026, 12, 9)), TrangThai.sapToi);
+    expect(c.conNgay(DateTime(2026, 12, 3)), 7);
+    expect(c.trangThai(DateTime(2026, 12, 10)), TrangThai.dangDi);
+    expect(c.trangThai(DateTime(2026, 12, 12)), TrangThai.dangDi);
+    expect(c.ngayThu(DateTime(2026, 12, 11)), 2);
+    expect(c.tongNgay, 3);
+    expect(c.trangThai(DateTime(2026, 12, 13)), TrangThai.daXong);
+    expect(
+      () => chuyen('B', DateTime(2026, 12, 5), DateTime(2026, 12, 4)),
+      throwsArgumentError,
+    );
+    // Qua năm mới và năm nhuận.
+    expect(soNgay(DateTime(2027, 12, 31), DateTime(2028, 3, 1)), 61);
+  });
+
+  test('thêm, sửa, xóa chuyến đi và ảnh bìa', () async {
+    final db = await moTam();
+    File('${tam.path}/bia.jpg').writeAsStringSync('x');
+    await db.themChuyen(
+      chuyen(
+        'Đà Lạt',
+        DateTime(2026, 12, 20),
+        DateTime(2026, 12, 22),
+        anh: 'bia.jpg',
+      ),
+    );
+    await db.themChuyen(
+      chuyen('Huế', DateTime(2026, 12, 1), DateTime(2026, 12, 2)),
+    );
+    expect(db.chuyenDi.map((c) => c.ten), ['Huế', 'Đà Lạt']);
+
+    final dl = db.chuyenDi.last;
+    File('${tam.path}/moi.jpg').writeAsStringSync('y');
+    await db.suaChuyen(dl.copyWith(ten: 'Đà Lạt mộng mơ', anhBia: 'moi.jpg'));
+    expect(db.chuyenDi.last.ten, 'Đà Lạt mộng mơ');
+    expect(db.chuyenDi.last.ngayVe, DateTime(2026, 12, 22));
+    expect(File('${tam.path}/bia.jpg').existsSync(), isFalse);
+
+    await db.xoaChuyen(db.chuyenDi.last);
+    expect(db.chuyenDi.map((c) => c.ten), ['Huế']);
+    expect(File('${tam.path}/moi.jpg').existsSync(), isFalse);
+    await db.dong();
+  });
+
+  KhoanhKhac anhChup(
+    int chuyenId,
+    String anh,
+    DateTime luc, [
+    String ghi = '',
+  ]) {
+    File('${tam.path}/$anh').writeAsStringSync('x');
+    return KhoanhKhac(
+      chuyenId: chuyenId,
+      anh: anh,
+      ghiChu: ghi,
+      thoiGian: luc,
+      diaDiem: 'Hồ Xuân Hương',
+    );
+  }
+
+  test('chụp nhanh, viết nhật ký, xóa chuyến xóa hết ảnh', () async {
+    final db = await moTam();
+    await db.themChuyen(
+      chuyen('Đà Lạt', DateTime(2026, 12, 12), DateTime(2026, 12, 13)),
+    );
+    await db.themChuyen(
+      chuyen('Huế', DateTime(2026, 12, 20), DateTime(2026, 12, 21)),
+    );
+    final [dl, hue] = db.chuyenDi;
+    await db.themKhoanhKhac(
+      anhChup(dl.id!, 'k1.jpg', DateTime(2026, 12, 12, 8), 'Sáng'),
+    );
+    await db.themKhoanhKhac(
+      anhChup(dl.id!, 'k2.jpg', DateTime(2026, 12, 13, 9), 'Chiều'),
+    );
+    await db.themKhoanhKhac(anhChup(hue.id!, 'k3.jpg', DateTime(2026, 12, 20)));
+    // Mới nhất trước, chỉ của chuyến đó.
+    expect(db.khoanhKhacCua(dl.id!).map((k) => k.ghiChu), ['Chiều', 'Sáng']);
+
+    final sang = db.khoanhKhacCua(dl.id!).last;
+    await db.luuNhatKy(
+      NhatKy(
+        chuyenId: dl.id!,
+        thoiGian: sang.thoiGian,
+        tieuDe: 'Sáng Đà Lạt',
+        noiDung: 'Sương mù',
+        anh: [await db.luuAnh(db.duongDanAnh(sang.anh))],
+      ),
+      tu: sang,
+    );
+    final daViet = db.timKhoanhKhac(sang.id!)!;
+    final nk = db.timNhatKy(daViet.nhatKyId!)!;
+    expect(nk.tieuDe, 'Sáng Đà Lạt');
+    expect(nk.thoiGian, DateTime(2026, 12, 12, 8));
+    expect(nk.anh, hasLength(1));
+    expect(nk.anh.single, isNot('k1.jpg')); // bài có bản sao ảnh riêng
+
+    // Xóa ảnh gốc: bài nhật ký vẫn còn ảnh.
+    await db.xoaKhoanhKhac(daViet);
+    expect(File('${tam.path}/k1.jpg').existsSync(), isFalse);
+    expect(File(db.duongDanAnh(nk.anh.single)).existsSync(), isTrue);
+
+    // Xóa chuyến: mất ảnh và nhật ký của chuyến đó, chuyến khác còn nguyên.
+    await db.xoaChuyen(dl);
+    expect(db.khoanhKhacCua(dl.id!), isEmpty);
+    expect(db.timNhatKy(nk.id!), isNull);
+    expect(File('${tam.path}/k2.jpg').existsSync(), isFalse);
+    expect(File(db.duongDanAnh(nk.anh.single)).existsSync(), isFalse);
+    expect(db.khoanhKhacCua(hue.id!), hasLength(1));
+    await db.dong();
+  });
+
+  test('sửa, xóa nhật ký nhiều ảnh; chọn chuyến mặc định', () async {
+    final db = await moTam();
+    await db.themChuyen(
+      chuyen('Huế', DateTime(2026, 12, 1), DateTime(2026, 12, 3)),
+    );
+    final id = db.chuyenDi.single.id!;
+    for (final a in ['n1.jpg', 'n2.jpg', 'n3.jpg', 'k.jpg']) {
+      File('${tam.path}/$a').writeAsStringSync('x');
+    }
+    await db.themKhoanhKhac(anhChup(id, 'k.jpg', DateTime(2026, 12, 2, 7)));
+    final k = db.khoanhKhacCua(id).single;
+    await db.luuNhatKy(
+      NhatKy(
+        chuyenId: id,
+        thoiGian: DateTime(2026, 12, 2, 20),
+        tieuDe: 'Đại Nội',
+        tamTrang: '😄',
+        thoiTiet: '🌧️',
+        anh: ['n1.jpg', 'n2.jpg', 'n3.jpg'],
+      ),
+      tu: k,
+    );
+    var n = db.nhatKyCua(id).single;
+    expect(n.anh, ['n1.jpg', 'n2.jpg', 'n3.jpg']);
+    expect((n.tamTrang, n.thoiTiet), ('😄', '🌧️'));
+    expect(db.timKhoanhKhac(k.id!)!.nhatKyId, n.id);
+
+    // Sửa: bỏ ảnh giữa, đổi thứ tự, bỏ tâm trạng. File ảnh bị bỏ phải mất.
+    await db.luuNhatKy(
+      NhatKy(
+        id: n.id,
+        chuyenId: id,
+        thoiGian: n.thoiGian,
+        tieuDe: 'Đại Nội Huế',
+        thoiTiet: n.thoiTiet,
+        anh: ['n3.jpg', 'n1.jpg'],
+      ),
+    );
+    n = db.nhatKyCua(id).single;
+    expect(n.tieuDe, 'Đại Nội Huế');
+    expect(n.anh, ['n3.jpg', 'n1.jpg']);
+    expect(n.tamTrang, isNull);
+    expect(File('${tam.path}/n2.jpg').existsSync(), isFalse);
+
+    // Xóa bài: ảnh của bài mất, ảnh chụp nhanh gốc còn và mở lại được.
+    await db.xoaNhatKy(n);
+    expect(db.nhatKyCua(id), isEmpty);
+    expect(File('${tam.path}/n1.jpg').existsSync(), isFalse);
+    expect(File('${tam.path}/k.jpg').existsSync(), isTrue);
+    expect(db.timKhoanhKhac(k.id!)!.nhatKyId, isNull);
+    await db.dong();
+
+    final hom = DateTime(2026, 12, 10);
+    final xong1 = chuyen('A', DateTime(2026, 11, 1), DateTime(2026, 11, 2));
+    final xong2 = chuyen('B', DateTime(2026, 11, 5), DateTime(2026, 11, 6));
+    final sap1 = chuyen('C', DateTime(2026, 12, 20), DateTime(2026, 12, 21));
+    final sap2 = chuyen('D', DateTime(2026, 12, 25), DateTime(2026, 12, 26));
+    final dang = chuyen('E', DateTime(2026, 12, 9), DateTime(2026, 12, 11));
+    expect(chuyenMacDinh([xong1, xong2, sap1, sap2], hom)?.ten, 'C');
+    expect(chuyenMacDinh([xong1, dang, sap1], hom)?.ten, 'E');
+    expect(chuyenMacDinh([xong1, xong2], hom)?.ten, 'B');
+    expect(chuyenMacDinh([], hom), isNull);
+  });
+
+  test('nâng cấp từ bản 1 không mất chuyến đi', () async {
+    final duong = '${tam.path}/cu.db';
+    final cu = await databaseFactoryFfiNoIsolate.openDatabase(
+      duong,
+      options: OpenDatabaseOptions(
+        version: 1,
+        onCreate: (db, _) => db.execute(
+          'CREATE TABLE chuyen_di(id INTEGER PRIMARY KEY AUTOINCREMENT, '
+          'ten TEXT NOT NULL, noi_den TEXT NOT NULL, ngay_di TEXT NOT NULL, '
+          'ngay_ve TEXT NOT NULL, anh_bia TEXT)',
+        ),
+      ),
+    );
+    await cu.insert('chuyen_di', {
+      'ten': 'Cũ',
+      'noi_den': 'Huế',
+      'ngay_di': '2026-01-01',
+      'ngay_ve': '2026-01-02',
+    });
+    await cu.close();
+
+    final db = await CoSoDuLieu.mo(
+      factory: databaseFactoryFfiNoIsolate,
+      duongDan: duong,
+      thuMucAnh: tam.path,
+    );
+    expect(db.chuyenDi.single.ten, 'Cũ');
+    await db.themKhoanhKhac(
+      anhChup(db.chuyenDi.single.id!, 'm.jpg', DateTime(2026, 1, 1)),
+    );
+    expect(db.khoanhKhacCua(db.chuyenDi.single.id!), hasLength(1));
+    // Cột của bản 3 đã có.
+    await db.luuNhatKy(
+      NhatKy(
+        chuyenId: db.chuyenDi.single.id!,
+        thoiGian: DateTime(2026, 1, 1),
+        tieuDe: 'x',
+        tamTrang: '😊',
+      ),
+    );
+    expect(db.nhatKyCua(db.chuyenDi.single.id!).single.tamTrang, '😊');
+    await db.dong();
+  });
+
+  test('tài khoản: đăng ký, đăng nhập, đặt lại, không lưu mật khẩu', () async {
+    SharedPreferences.setMockInitialValues({});
+    await TaiKhoan.tai();
+    await taiKhoan.dangKy(' An@Test.vn ', 'matkhau1');
+    expect(() => taiKhoan.dangKy('b@test.vn', 'matkhau2'), throwsStateError);
+    expect(
+      (await SharedPreferences.getInstance()).getString('tai_khoan'),
+      isNot(contains('matkhau1')),
+    );
+    await taiKhoan.ra();
+    await TaiKhoan.tai();
+    expect(taiKhoan.dangNhap, isFalse);
+    expect(await taiKhoan.vao('an@test.vn', 'sai'), isFalse);
+    expect(await taiKhoan.vao('an@test.vn', 'matkhau1'), isTrue);
+    expect(taiKhoan.emailChe, 'a***@test.vn');
+    await taiKhoan.ra();
+    expect(await taiKhoan.datLai('khac@test.vn', 'matkhau3'), isFalse);
+    expect(await taiKhoan.datLai('an@test.vn', 'matkhau3'), isTrue);
+    expect(await taiKhoan.vao('an@test.vn', 'matkhau1'), isFalse);
+  });
+
+  // Thao tác cơ sở dữ liệu chạy bằng thời gian thật, nên phải chờ ngoài fake async.
+  Future<void> xong(WidgetTester tester) async {
+    for (var i = 0; i < 5; i++) {
+      await tester.runAsync(
+        () => Future<void>.delayed(const Duration(milliseconds: 20)),
+      );
+      await tester.pump();
+    }
+    await tester.pumpAndSettle();
+  }
+
+  Future<void> moApp(WidgetTester tester, [CoSoDuLieu? db]) async {
+    await tester.binding.setSurfaceSize(const Size(400, 900));
+    addTearDown(() => tester.binding.setSurfaceSize(null));
+    final d = db ?? (await tester.runAsync(moTam))!;
+    // sqflite dùng lại DB trong bộ nhớ chưa đóng, nên đóng để test sau có DB mới.
+    addTearDown(d.dong);
+    await tester.pumpWidget(PinmoApp(moCsdl: () async => d));
+    await xong(tester);
+  }
+
+  /// Màn mở đầu là camera; nút góc trái mở danh sách chuyến.
+  Future<void> dsChuyen(WidgetTester tester) async {
+    await tester.tap(find.byTooltip('Chuyến đi'));
+    await xong(tester);
+  }
+
+  testWidgets('đăng ký, đăng xuất, đăng nhập lại', (tester) async {
+    SharedPreferences.setMockInitialValues({});
+    await moApp(tester);
+    Future<void> nhap(List<String> ds) async {
+      for (var i = 0; i < ds.length; i++) {
+        await tester.enterText(find.byType(TextFormField).at(i), ds[i]);
+      }
+      await tester.tap(find.byType(FilledButton));
+      await tester.pumpAndSettle();
+    }
+
+    await nhap(['sai', '123', '456']);
+    expect(find.text('Email không hợp lệ'), findsOneWidget);
+    await nhap(['an@test.vn', 'matkhau1', 'matkhau1']);
+    expect(find.text('Tạo chuyến đi đầu tiên'), findsOneWidget);
+
+    Future<void> menu(String muc) async {
+      await tester.tap(find.byTooltip('Tài khoản'));
+      await tester.pumpAndSettle();
+      await tester.tap(find.text(muc));
+      await tester.pumpAndSettle();
+      await tester.tap(find.widgetWithText(FilledButton, muc));
+      await xong(tester);
+    }
+
+    await menu('Đăng xuất');
+    await nhap(['an@test.vn', 'matkhau2']);
+    expect(find.text('Sai email hoặc mật khẩu'), findsOneWidget);
+    await nhap(['an@test.vn', 'matkhau1']);
+    expect(find.text('Tạo chuyến đi đầu tiên'), findsOneWidget);
+
+    // Xóa tài khoản: quay về màn hình đăng ký, máy không còn tài khoản.
+    await menu('Xóa tài khoản');
+    expect(taiKhoan.daCo, isFalse);
+    expect(find.text('Đăng ký'), findsWidgets);
+  });
+
+  testWidgets('thêm thiếu thông tin, sửa, xóa chuyến đi', (tester) async {
+    final hom = homNay();
+    final db = (await tester.runAsync(() async {
+      final db = await moTam();
+      await db.themChuyen(
+        chuyen(
+          'Đà Lạt',
+          hom.add(const Duration(days: 5)),
+          hom.add(const Duration(days: 7)),
+        ),
+      );
+      await db.themChuyen(
+        chuyen('Vũng Tàu', hom, hom.add(const Duration(days: 1))),
+      );
+      return db;
+    }))!;
+    await moApp(tester, db);
+    // Màn mở đầu chọn sẵn chuyến đang đi.
+    expect(find.text('Vũng Tàu ▾'), findsOneWidget);
+    await dsChuyen(tester);
+    expect(find.text('Sắp tới (1)'), findsOneWidget);
+    expect(find.text('Đang đi (1)'), findsOneWidget);
+    expect(find.text('Còn 5 ngày'), findsOneWidget);
+    expect(find.text('Ngày 1/2'), findsOneWidget);
+
+    // Thêm mà bỏ trống: báo lỗi, không lưu.
+    await tester.tap(find.text('Thêm chuyến'));
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('Lưu chuyến đi'));
+    await tester.pumpAndSettle();
+    expect(find.text('Không được để trống'), findsNWidgets(2));
+    expect(find.text('Hãy chọn ngày đi và ngày về'), findsOneWidget);
+    tester.state<NavigatorState>(find.byType(Navigator)).pop();
+    await tester.pumpAndSettle();
+
+    // Sửa tên từ trang chi tiết.
+    await tester.tap(find.text('Đà Lạt').first);
+    await tester.pumpAndSettle();
+    expect(find.textContaining('Chưa có ảnh nào'), findsOneWidget);
+    await tester.tap(find.byTooltip('Sửa chuyến'));
+    await tester.pumpAndSettle();
+    await tester.enterText(find.byType(TextFormField).first, 'Đà Lạt mộng mơ');
+    await tester.tap(find.text('Lưu chuyến đi'));
+    await xong(tester);
+    expect(
+      find.text('Đà Lạt mộng mơ'),
+      findsOneWidget,
+    ); // tiêu đề trang chi tiết
+    tester.state<NavigatorState>(find.byType(Navigator)).pop();
+    await tester.pumpAndSettle();
+    expect(find.text('Đà Lạt mộng mơ'), findsOneWidget);
+
+    // Xóa: hủy lần đầu, đồng ý lần sau.
+    Future<void> xoa(String nut) async {
+      await tester.tap(find.byTooltip('Tùy chọn').first);
+      await tester.pumpAndSettle();
+      await tester.tap(find.text('Xóa'));
+      await tester.pumpAndSettle();
+      await tester.tap(
+        find.descendant(of: find.byType(AlertDialog), matching: find.text(nut)),
+      );
+      await xong(tester);
+    }
+
+    await xoa('Hủy');
+    expect(db.chuyenDi, hasLength(2));
+    await xoa('Xóa');
+    expect(db.chuyenDi.map((c) => c.ten), ['Đà Lạt mộng mơ']);
+    expect(find.text('Vũng Tàu'), findsNothing);
+  });
+
+  testWidgets('feed theo ngày, viết nhật ký từ ảnh', (tester) async {
+    final hom = homNay();
+    final db = (await tester.runAsync(() async {
+      final db = await moTam();
+      await db.themChuyen(
+        chuyen('Phú Quốc', hom.subtract(const Duration(days: 1)), hom),
+      );
+      final id = db.chuyenDi.single.id!;
+      await db.themKhoanhKhac(
+        anhChup(
+          id,
+          'a.jpg',
+          hom.subtract(const Duration(hours: 14)),
+          'Bãi Sao',
+        ),
+      );
+      await db.themKhoanhKhac(
+        anhChup(id, 'b.jpg', hom.add(const Duration(hours: 9)), 'Lặn biển'),
+      );
+      return db;
+    }))!;
+    await moApp(tester, db);
+    await dsChuyen(tester);
+    await tester.tap(find.text('Phú Quốc'));
+    await xong(tester);
+    expect(find.text('Ngày 2 · ${dinhDangNgay(hom)}'), findsOneWidget);
+    final homQua = hom.subtract(const Duration(days: 1));
+    expect(find.text('Ngày 1 · ${dinhDangNgay(homQua)}'), findsOneWidget);
+    expect(find.text('Bãi Sao'), findsOneWidget);
+
+    await tester.tap(find.text('Bãi Sao'));
+    await xong(tester);
+    await tester.tap(find.text('Viết nhật ký'));
+    await xong(tester);
+    // Tiêu đề lấy sẵn từ ghi chú; nội dung bắt buộc.
+    expect(find.widgetWithText(TextFormField, 'Bãi Sao'), findsOneWidget);
+    await tester.tap(find.text('Lưu nhật ký'));
+    await tester.pumpAndSettle();
+    expect(find.text('Không được để trống'), findsOneWidget);
+    await tester.enterText(find.byType(TextFormField).last, 'Nước trong veo');
+    await tester.tap(find.text('Lưu nhật ký'));
+    await xong(tester);
+    expect(find.text('Đã viết nhật ký · Xem'), findsOneWidget);
+
+    await tester.tap(find.text('Đã viết nhật ký · Xem'));
+    await xong(tester);
+    expect(find.text('Nước trong veo'), findsOneWidget);
+    final nav = tester.state<NavigatorState>(find.byType(Navigator));
+    nav.pop();
+    await xong(tester);
+    nav.pop();
+    await xong(tester);
+
+    // Tab Nhật ký: viết bài mới có tâm trạng.
+    await tester.tap(find.text('Nhật ký'));
+    await xong(tester);
+    expect(find.text('Bãi Sao'), findsOneWidget); // bài viết từ ảnh
+    await tester.tap(find.widgetWithText(FloatingActionButton, 'Viết nhật ký'));
+    await xong(tester);
+    await tester.enterText(find.byType(TextFormField).first, 'Chợ đêm');
+    await tester.enterText(find.byType(TextFormField).last, 'Ăn hải sản');
+    await tester.tap(find.text('😄'));
+    await tester.pump();
+    await tester.scrollUntilVisible(
+      find.text('Lưu nhật ký'),
+      200,
+      scrollable: find.byType(Scrollable).first,
+    );
+    await tester.tap(find.text('Lưu nhật ký'));
+    await xong(tester);
+    expect(find.text('Chợ đêm'), findsOneWidget);
+    expect(find.textContaining('😄'), findsOneWidget);
+
+    // Timeline: đủ 2 ảnh và 2 bài, cũ nhất trước.
+    await tester.tap(find.text('Timeline'));
+    await xong(tester);
+    final y = [
+      for (final t in ['Bãi Sao', 'Lặn biển'])
+        tester.getTopLeft(find.text(t).first).dy,
+    ];
+    expect(y[0], lessThan(y[1]));
+
+    // Album: 3 ảnh (2 chụp nhanh + 1 trong bài), vuốt sang ảnh kế.
+    await tester.tap(find.text('Album'));
+    await xong(tester);
+    await tester.tap(find.bySemanticsLabel('Ảnh 1'));
+    await xong(tester);
+    expect(find.text('1/3'), findsOneWidget);
+    await tester.fling(find.byType(PageView), const Offset(-300, 0), 1000);
+    await xong(tester);
+    expect(find.text('2/3'), findsOneWidget);
+  });
+}
