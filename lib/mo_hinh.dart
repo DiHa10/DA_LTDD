@@ -28,6 +28,9 @@ class ChuyenDi {
   /// Tên file ảnh bìa trong thư mục ảnh của app, null nếu không có.
   final String? anhBia;
 
+  /// Ngân sách (đồng), null nếu chưa đặt.
+  final int? nganSach;
+
   ChuyenDi({
     this.id,
     required this.ten,
@@ -35,6 +38,7 @@ class ChuyenDi {
     required DateTime ngayDi,
     required DateTime ngayVe,
     this.anhBia,
+    this.nganSach,
   }) : ngayDi = chiNgay(ngayDi),
        ngayVe = chiNgay(ngayVe) {
     if (this.ngayVe.isBefore(this.ngayDi)) {
@@ -63,6 +67,8 @@ class ChuyenDi {
     DateTime? ngayVe,
     String? anhBia,
     bool boAnhBia = false,
+    int? nganSach,
+    bool boNganSach = false,
   }) => ChuyenDi(
     id: id,
     ten: ten ?? this.ten,
@@ -70,6 +76,7 @@ class ChuyenDi {
     ngayDi: ngayDi ?? this.ngayDi,
     ngayVe: ngayVe ?? this.ngayVe,
     anhBia: boAnhBia ? null : anhBia ?? this.anhBia,
+    nganSach: boNganSach ? null : nganSach ?? this.nganSach,
   );
 
   Map<String, Object?> toMap() => {
@@ -79,6 +86,7 @@ class ChuyenDi {
     'ngay_di': _luuNgay(ngayDi),
     'ngay_ve': _luuNgay(ngayVe),
     'anh_bia': anhBia,
+    'ngan_sach': nganSach,
   };
 
   factory ChuyenDi.fromMap(Map<String, Object?> m) => ChuyenDi(
@@ -88,6 +96,7 @@ class ChuyenDi {
     ngayDi: DateTime.parse(m['ngay_di'] as String),
     ngayVe: DateTime.parse(m['ngay_ve'] as String),
     anhBia: m['anh_bia'] as String?,
+    nganSach: m['ngan_sach'] as int?,
   );
 }
 
@@ -208,4 +217,156 @@ ChuyenDi? chuyenMacDinh(List<ChuyenDi> ds, DateTime hom) {
     }
   }
   return sapToi ?? daXong;
+}
+
+String luuNgay(DateTime d) => _luuNgay(d);
+
+/// 1250000 -> "1.250.000 đ".
+String dinhDangTien(int so) {
+  final chu = so.abs().toString();
+  final b = StringBuffer(so < 0 ? '-' : '');
+  for (var i = 0; i < chu.length; i++) {
+    if (i > 0 && (chu.length - i) % 3 == 0) b.write('.');
+    b.write(chu[i]);
+  }
+  return '$b đ';
+}
+
+/// Việc trong lịch trình một ngày. [gio] dạng "HH:mm", null nếu cả ngày.
+class LichTrinh {
+  final int? id;
+  final int chuyenId;
+  final DateTime ngay;
+  final String? gio;
+  final String viec;
+  final bool xong;
+
+  LichTrinh({
+    this.id,
+    required this.chuyenId,
+    required DateTime ngay,
+    this.gio,
+    required this.viec,
+    this.xong = false,
+  }) : ngay = chiNgay(ngay);
+
+  Map<String, Object?> toMap() => {
+    'id': ?id,
+    'chuyen_id': chuyenId,
+    'ngay': _luuNgay(ngay),
+    'gio': gio,
+    'viec': viec,
+    'xong': xong ? 1 : 0,
+  };
+
+  factory LichTrinh.fromMap(Map<String, Object?> m) => LichTrinh(
+    id: m['id'] as int,
+    chuyenId: m['chuyen_id'] as int,
+    ngay: DateTime.parse(m['ngay'] as String),
+    gio: m['gio'] as String?,
+    viec: m['viec'] as String,
+    xong: m['xong'] == 1,
+  );
+}
+
+const nhomHanhLy = ['Giấy tờ', 'Quần áo', 'Vệ sinh', 'Điện tử', 'Khác'];
+
+/// Danh sách gợi ý khi checklist còn trống.
+const hanhLyGoiY = {
+  'Giấy tờ': ['CCCD / hộ chiếu', 'Vé xe / vé máy bay', 'Tiền mặt, thẻ'],
+  'Quần áo': ['Áo thun', 'Quần dài', 'Đồ ngủ', 'Áo khoác', 'Dép'],
+  'Vệ sinh': ['Bàn chải, kem đánh răng', 'Khăn tắm', 'Kem chống nắng'],
+  'Điện tử': ['Sạc điện thoại', 'Pin dự phòng', 'Tai nghe'],
+  'Khác': ['Thuốc cá nhân', 'Ô / áo mưa', 'Bình nước'],
+};
+
+class HanhLy {
+  final int? id;
+  final int chuyenId;
+  final String ten;
+  final String nhom;
+  final bool daSoan;
+
+  const HanhLy({
+    this.id,
+    required this.chuyenId,
+    required this.ten,
+    this.nhom = 'Khác',
+    this.daSoan = false,
+  });
+
+  Map<String, Object?> toMap() => {
+    'id': ?id,
+    'chuyen_id': chuyenId,
+    'ten': ten,
+    'nhom': nhom,
+    'da_soan': daSoan ? 1 : 0,
+  };
+
+  factory HanhLy.fromMap(Map<String, Object?> m) => HanhLy(
+    id: m['id'] as int,
+    chuyenId: m['chuyen_id'] as int,
+    ten: m['ten'] as String,
+    nhom: m['nhom'] as String,
+    daSoan: m['da_soan'] == 1,
+  );
+}
+
+/// Danh mục chi tiêu: emoji và màu trên biểu đồ.
+const danhMucChi = {
+  'Ăn uống': ('🍜', 0xFFFF7043),
+  'Di chuyển': ('🚕', 0xFF42A5F5),
+  'Lưu trú': ('🏨', 0xFF7E57C2),
+  'Vui chơi': ('🎡', 0xFF66BB6A),
+  'Mua sắm': ('🛍️', 0xFFFFCA28),
+  'Khác': ('📦', 0xFF8D6E63),
+};
+
+class ChiTieu {
+  final int? id;
+  final int chuyenId;
+
+  /// Số tiền (đồng), luôn > 0.
+  final int soTien;
+  final String danhMuc;
+  final String ghiChu;
+  final DateTime ngay;
+
+  ChiTieu({
+    this.id,
+    required this.chuyenId,
+    required this.soTien,
+    required this.danhMuc,
+    this.ghiChu = '',
+    required DateTime ngay,
+  }) : ngay = chiNgay(ngay) {
+    if (soTien <= 0) throw ArgumentError('Số tiền phải lớn hơn 0');
+  }
+
+  Map<String, Object?> toMap() => {
+    'id': ?id,
+    'chuyen_id': chuyenId,
+    'so_tien': soTien,
+    'danh_muc': danhMuc,
+    'ghi_chu': ghiChu,
+    'ngay': _luuNgay(ngay),
+  };
+
+  factory ChiTieu.fromMap(Map<String, Object?> m) => ChiTieu(
+    id: m['id'] as int,
+    chuyenId: m['chuyen_id'] as int,
+    soTien: m['so_tien'] as int,
+    danhMuc: m['danh_muc'] as String,
+    ghiChu: m['ghi_chu'] as String,
+    ngay: DateTime.parse(m['ngay'] as String),
+  );
+}
+
+/// Tổng tiền theo danh mục, theo thứ tự [danhMucChi], bỏ danh mục bằng 0.
+Map<String, int> tongTheoDanhMuc(List<ChiTieu> ds) {
+  final kq = {for (final d in danhMucChi.keys) d: 0};
+  for (final c in ds) {
+    kq[c.danhMuc] = (kq[c.danhMuc] ?? 0) + c.soTien;
+  }
+  return kq..removeWhere((_, v) => v == 0);
 }

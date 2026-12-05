@@ -4,6 +4,7 @@ import 'package:material_ui/material_ui.dart';
 
 import 'chup_nhanh.dart';
 import 'co_so_du_lieu.dart';
+import 'ke_hoach.dart';
 import 'mo_hinh.dart';
 import 'nhat_ky.dart';
 import 'tien_ich.dart';
@@ -76,7 +77,15 @@ class TrangChiTiet extends StatefulWidget {
 
 class _TrangChiTietState extends State<TrangChiTiet>
     with SingleTickerProviderStateMixin {
-  static const _tab = ['Ảnh', 'Nhật ký', 'Timeline', 'Album'];
+  static const _tab = [
+    'Ảnh',
+    'Nhật ký',
+    'Timeline',
+    'Album',
+    'Lịch trình',
+    'Hành lý',
+    'Chi tiêu',
+  ];
   late final _tc = TabController(length: _tab.length, vsync: this)
     ..addListener(() => setState(() {}));
 
@@ -96,6 +105,16 @@ class _TrangChiTietState extends State<TrangChiTiet>
       onPressed: () => moTrang(context, FormNhatKy(chuyenId: c.id!)),
       icon: const Icon(Icons.edit_note),
       label: const Text('Viết nhật ký'),
+    ),
+    5 => FloatingActionButton.extended(
+      onPressed: () => TabHanhLy.them(context, c.id!),
+      icon: const Icon(Icons.add),
+      label: const Text('Thêm đồ'),
+    ),
+    6 => FloatingActionButton.extended(
+      onPressed: () => TabChiTieu.sua(context, c),
+      icon: const Icon(Icons.add),
+      label: const Text('Thêm chi tiêu'),
     ),
     _ => null,
   };
@@ -143,7 +162,15 @@ class _TrangChiTietState extends State<TrangChiTiet>
         floatingActionButton: _nut(c),
         body: TabBarView(
           controller: _tc,
-          children: [_TabAnh(c), TabNhatKy(c), TabTimeline(c), TabAlbum(c)],
+          children: [
+            _TabAnh(c),
+            TabNhatKy(c),
+            TabTimeline(c),
+            TabAlbum(c),
+            TabLichTrinh(c),
+            TabHanhLy(c),
+            TabChiTieu(c),
+          ],
         ),
       );
     },

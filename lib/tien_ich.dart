@@ -89,3 +89,12 @@ class DongDiaDiem extends StatelessWidget {
     ),
   );
 }
+
+/// Ô tiền: trống thì cho qua, có thì phải là số dương không quá 1.000 tỷ.
+String? kiemTien(String? v) {
+  if ((v ?? '').isEmpty) return null;
+  final so = int.tryParse(v!);
+  return so == null || so <= 0 || so > 1000000000000
+      ? 'Số tiền không hợp lệ'
+      : null;
+}

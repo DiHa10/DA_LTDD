@@ -18,6 +18,9 @@ class CoSoDuLieu extends ChangeNotifier {
   List<ChuyenDi> _chuyenDi = const [];
   List<KhoanhKhac> _khoanhKhac = const [];
   List<NhatKy> _nhatKy = const [];
+  List<LichTrinh> _lichTrinh = const [];
+  List<HanhLy> _hanhLy = const [];
+  List<ChiTieu> _chiTieu = const [];
 
   CoSoDuLieu._(this._db, this.thuMucAnh);
 
@@ -38,15 +41,17 @@ class CoSoDuLieu extends ChangeNotifier {
     final db = await f.openDatabase(
       duongDan ?? p.join(await f.getDatabasesPath(), 'pinmo.db'),
       options: OpenDatabaseOptions(
-        version: 3,
+        version: 4,
         onCreate: (db, _) async {
           await _taoV1(db);
           await _taoV2(db);
           await _taoV3(db);
+          await _taoV4(db);
         },
         onUpgrade: (db, cu, _) async {
           if (cu < 2) await _taoV2(db);
           if (cu < 3) await _taoV3(db);
+          if (cu < 4) await _taoV4(db);
         },
       ),
     );
@@ -101,7 +106,78 @@ class CoSoDuLieu extends ChangeNotifier {
     await db.execute('ALTER TABLE nhat_ky ADD COLUMN thoi_tiet TEXT');
   }
 
+  /// Giai đoạn 4: lịch trình, hành lý, chi tiêu, ngân sách.
+  static Future<void> _taoV4(Database db) async {
+    await db.execute('ALTER TABLE chuyen_di ADD COLUMN ngan_sach INTEGER');
+    await db.execute('''
+      CREATE TABLE lich_trinh(
+        id INTEGER PRIMARY KEY AUTOINCREMENT,
+        chuyen_id INTEGER NOT NULL,
+        ngay TEXT NOT NULL,
+        gio TEXT,
+        viec TEXT NOT NULL,
+        xong INTEGER NOT NULL
+      )''');
+    await db.execute('''
+      CREATE TABLE hanh_ly(
+        id INTEGER PRIMARY KEY AUTOINCREMENT,
+        chuyen_id INTEGER NOT NULL,
+        ten TEXT NOT NULL,
+        nhom TEXT NOT NULL,
+        da_soan INTEGER NOT NULL
+      )''');
+    await db.execute('''
+      CREATE TABLE chi_tieu(
+        id INTEGER PRIMARY KEY AUTOINCREMENT,
+        chuyen_id INTEGER NOT NULL,
+        so_tien INTEGER NOT NULL,
+        danh_muc TEXT NOT NULL,
+        ghi_chu TEXT NOT NULL,
+        ngay TEXT NOT NULL
+      )''');
+  }
+
+  /// Bảng chỉ có dữ liệu chữ, xóa theo chuyến là đủ.
+  static const _bangPhu = ['lich_trinh', 'hanh_ly', 'chi_tieu'];
+
   List<ChuyenDi> get chuyenDi => _chuyenDi;
+
+  List<LichTrinh> lichTrinhCua(int chuyenId) =>
+      _lichTrinh.where((x) => x.chuyenId == chuyenId).toList();
+
+  List<HanhLy> hanhLyCua(int chuyenId) =>
+      _hanhLy.where((x) => x.chuyenId == chuyenId).toList();
+
+  List<ChiTieu> chiTieuCua(int chuyenId) =>
+      _chiTieu.where((x) => x.chuyenId == chuyenId).toList();
+
+  /// Thêm (id null) hoặc sửa một dòng của [bang] trong [_bangPhu].
+  Future<void> luuDong(String bang, Map<String, Object?> dong) async {
+    assert(_bangPhu.contains(bang));
+    final id = dong['id'];
+    if (id == null) {
+      await _db.insert(bang, dong);
+    } else {
+      await _db.update(bang, dong, where: 'id = ?', whereArgs: [id]);
+    }
+    await _docLai();
+  }
+
+  Future<void> themNhieuDong(String bang, List<Map<String, Object?>> ds) async {
+    assert(_bangPhu.contains(bang));
+    await _db.transaction((t) async {
+      for (final d in ds) {
+        await t.insert(bang, d);
+      }
+    });
+    await _docLai();
+  }
+
+  Future<void> xoaDong(String bang, int id) async {
+    assert(_bangPhu.contains(bang));
+    await _db.delete(bang, where: 'id = ?', whereArgs: [id]);
+    await _docLai();
+  }
 
   /// Bài nhật ký của một chuyến, cũ nhất trước.
   List<NhatKy> nhatKyCua(int chuyenId) =>
@@ -137,6 +213,12 @@ class CoSoDuLieu extends ChangeNotifier {
     for (final r in await _db.query('nhat_ky_anh', orderBy: 'thu_tu')) {
       (anhNk[r['nhat_ky_id'] as int] ??= []).add(r['anh'] as String);
     }
+    final lt = await _db.query('lich_trinh', orderBy: 'ngay, gio, id');
+    final hl = await _db.query('hanh_ly', orderBy: 'id');
+    final ct = await _db.query('chi_tieu', orderBy: 'ngay DESC, id DESC');
+    _lichTrinh = List.unmodifiable(lt.map(LichTrinh.fromMap));
+    _hanhLy = List.unmodifiable(hl.map(HanhLy.fromMap));
+    _chiTieu = List.unmodifiable(ct.map(ChiTieu.fromMap));
     _chuyenDi = List.unmodifiable(chuyen.map(ChuyenDi.fromMap));
     _khoanhKhac = List.unmodifiable(kk.map(KhoanhKhac.fromMap));
     _nhatKy = List.unmodifiable(
@@ -191,6 +273,9 @@ class CoSoDuLieu extends ChangeNotifier {
       );
       await t.delete('nhat_ky', where: 'chuyen_id = ?', whereArgs: [c.id]);
       await t.delete('khoanh_khac', where: 'chuyen_id = ?', whereArgs: [c.id]);
+      for (final b in _bangPhu) {
+        await t.delete(b, where: 'chuyen_id = ?', whereArgs: [c.id]);
+      }
       await t.delete('chuyen_di', where: 'id = ?', whereArgs: [c.id]);
     });
     // File chỉ xóa sau khi dữ liệu đã xóa xong.
@@ -289,6 +374,7 @@ class CoSoDuLieu extends ChangeNotifier {
         'nhat_ky_anh',
         'nhat_ky',
         'khoanh_khac',
+        ..._bangPhu,
         'chuyen_di',
       ]) {
         await t.delete(bang);

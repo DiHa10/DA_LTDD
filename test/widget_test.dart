@@ -4,6 +4,7 @@ import 'dart:io';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:pinmo/co_so_du_lieu.dart';
+import 'package:pinmo/ke_hoach.dart';
 import 'package:pinmo/main.dart';
 import 'package:pinmo/mo_hinh.dart';
 import 'package:pinmo/tai_khoan.dart';
@@ -252,7 +253,99 @@ void main() {
       ),
     );
     expect(db.nhatKyCua(db.chuyenDi.single.id!).single.tamTrang, '😊');
+    // Cột ngân sách của bản 4 đã có.
+    await db.suaChuyen(db.chuyenDi.single.copyWith(nganSach: 500000));
+    expect(db.chuyenDi.single.nganSach, 500000);
     await db.dong();
+  });
+
+  test('lịch trình, hành lý, chi tiêu; xóa chuyến xóa theo', () async {
+    expect(dinhDangTien(1250000), '1.250.000 đ');
+    expect(dinhDangTien(500), '500 đ');
+    expect(
+      () => ChiTieu(
+        chuyenId: 1,
+        soTien: 0,
+        danhMuc: 'Khác',
+        ngay: DateTime(2026),
+      ),
+      throwsArgumentError,
+    );
+
+    final db = await moTam();
+    addTearDown(db.dong);
+    await db.themChuyen(
+      chuyen('A', DateTime(2026, 5, 1), DateTime(2026, 5, 3)),
+    );
+    await db.themChuyen(
+      chuyen('B', DateTime(2026, 6, 1), DateTime(2026, 6, 2)),
+    );
+    final a = db.chuyenDi.firstWhere((c) => c.ten == 'A').id!;
+    final b = db.chuyenDi.firstWhere((c) => c.ten == 'B').id!;
+
+    await db.luuDong(
+      'lich_trinh',
+      LichTrinh(
+        chuyenId: a,
+        ngay: DateTime(2026, 5, 1),
+        gio: '08:00',
+        viec: 'Ăn sáng',
+      ).toMap(),
+    );
+    final v = db.lichTrinhCua(a).single;
+    await db.luuDong(
+      'lich_trinh',
+      LichTrinh(
+        id: v.id,
+        chuyenId: a,
+        ngay: v.ngay,
+        gio: v.gio,
+        viec: v.viec,
+        xong: true,
+      ).toMap(),
+    );
+    expect(db.lichTrinhCua(a).single.xong, isTrue);
+
+    await db.themNhieuDong('hanh_ly', [
+      for (final MapEntry(key: n, value: ds) in hanhLyGoiY.entries)
+        for (final t in ds) HanhLy(chuyenId: a, ten: t, nhom: n).toMap(),
+    ]);
+    await db.luuDong('hanh_ly', HanhLy(chuyenId: b, ten: 'Mũ').toMap());
+    expect(
+      db.hanhLyCua(a),
+      hasLength(hanhLyGoiY.values.expand((x) => x).length),
+    );
+    await db.xoaDong('hanh_ly', db.hanhLyCua(a).first.id!);
+    expect(
+      db.hanhLyCua(a),
+      hasLength(hanhLyGoiY.values.expand((x) => x).length - 1),
+    );
+
+    for (final (so, muc) in [
+      (300000, 'Ăn uống'),
+      (100000, 'Ăn uống'),
+      (600000, 'Lưu trú'),
+    ]) {
+      await db.luuDong(
+        'chi_tieu',
+        ChiTieu(
+          chuyenId: a,
+          soTien: so,
+          danhMuc: muc,
+          ngay: DateTime(2026, 5, 2),
+        ).toMap(),
+      );
+    }
+    expect(tongTheoDanhMuc(db.chiTieuCua(a)), {
+      'Ăn uống': 400000,
+      'Lưu trú': 600000,
+    });
+
+    await db.xoaChuyen(db.timChuyen(a)!);
+    expect(db.lichTrinhCua(a), isEmpty);
+    expect(db.hanhLyCua(a), isEmpty);
+    expect(db.chiTieuCua(a), isEmpty);
+    expect(db.hanhLyCua(b), hasLength(1));
   });
 
   test('tài khoản: đăng ký, đăng nhập, đặt lại, không lưu mật khẩu', () async {
@@ -502,5 +595,75 @@ void main() {
     await tester.fling(find.byType(PageView), const Offset(-300, 0), 1000);
     await xong(tester);
     expect(find.text('2/3'), findsOneWidget);
+  });
+
+  testWidgets('hành lý gợi ý, chi tiêu và ngân sách', (tester) async {
+    final hom = homNay();
+    final db = (await tester.runAsync(() async {
+      final db = await moTam();
+      await db.themChuyen(
+        chuyen('Sa Pa', hom, hom.add(const Duration(days: 2))),
+      );
+      return db;
+    }))!;
+    await moApp(tester, db);
+    await dsChuyen(tester);
+    await tester.tap(find.text('Sa Pa'));
+    await xong(tester);
+    final id = db.chuyenDi.single.id!;
+
+    // Hành lý: dùng gợi ý, đánh dấu một món.
+    await tester.ensureVisible(find.text('Hành lý'));
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('Hành lý'));
+    await xong(tester);
+    await tester.tap(find.text('Dùng danh sách gợi ý'));
+    await xong(tester);
+    final tongDo = hanhLyGoiY.values.expand((x) => x).length;
+    expect(find.text('Đã soạn 0/$tongDo'), findsOneWidget);
+    await tester.tap(find.text('CCCD / hộ chiếu'));
+    await xong(tester);
+    expect(find.text('Đã soạn 1/$tongDo'), findsOneWidget);
+
+    // Chi tiêu: đặt ngân sách, thêm 2 khoản, thấy biểu đồ.
+    await tester.ensureVisible(find.text('Chi tiêu'));
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('Chi tiêu'));
+    await xong(tester);
+    await tester.tap(find.text('Đặt ngân sách'));
+    await tester.pumpAndSettle();
+    await tester.enterText(
+      find.descendant(
+        of: find.byType(AlertDialog),
+        matching: find.byType(TextField),
+      ),
+      '1000000',
+    );
+    await tester.tap(
+      find.descendant(of: find.byType(AlertDialog), matching: find.text('Lưu')),
+    );
+    await xong(tester);
+    expect(db.chuyenDi.single.nganSach, 1000000);
+
+    Future<void> them(String tien, String muc) async {
+      await tester.tap(
+        find.widgetWithText(FloatingActionButton, 'Thêm chi tiêu'),
+      );
+      await xong(tester);
+      await tester.enterText(find.byType(TextFormField).first, tien);
+      await tester.tap(find.textContaining(muc));
+      await tester.pump();
+      await tester.tap(find.text('Lưu'));
+      await xong(tester);
+    }
+
+    await them('300000', 'Ăn uống');
+    await them('900000', 'Lưu trú');
+    expect(db.chiTieuCua(id), hasLength(2));
+    expect(find.text('1.200.000 đ'), findsWidgets);
+    expect(find.text('Vượt ngân sách 200.000 đ'), findsOneWidget);
+    expect(find.byType(BieuDoTron), findsOneWidget);
+    expect(find.text('25%'), findsOneWidget);
+    expect(find.text('75%'), findsOneWidget);
   });
 }
