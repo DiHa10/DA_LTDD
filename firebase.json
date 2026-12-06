@@ -1,0 +1,24 @@
+{
+  "flutter": {
+    "platforms": {
+      "android": {
+        "default": {
+          "projectId": "pinmo-f2e49",
+          "appId": "1:662434449689:android:169ae50b41c99167a61d88",
+          "fileOutput": "android/app/google-services.json"
+        }
+      },
+      "dart": {
+        "lib/firebase_options.dart": {
+          "projectId": "pinmo-f2e49",
+          "configurations": {
+            "android": "1:662434449689:android:169ae50b41c99167a61d88"
+          }
+        }
+      }
+    }
+  },
+  "firestore": {
+    "rules": "firestore.rules"
+  }
+}

@@ -11,33 +11,36 @@
 </head>
 <body>
 <h1>Chính sách quyền riêng tư của Pinmo</h1>
-<p>Cập nhật lần cuối: 06/12/2026</p>
+<p>Cập nhật lần cuối: 06/12/2026 (thêm tài khoản Firebase)</p>
 <p>Pinmo là ứng dụng nhật ký du lịch do <strong>Nhóm OT</strong> phát triển. Trang này giải thích Pinmo làm gì với dữ liệu của bạn.</p>
 
 <h2>Tóm tắt</h2>
-<p>Mọi dữ liệu bạn tạo trong Pinmo chỉ được lưu trên điện thoại của bạn. Pinmo không có máy chủ, không gửi dữ liệu lên mạng, không chứa quảng cáo và không dùng công cụ theo dõi hay phân tích.</p>
+<p>Pinmo lưu dữ liệu trên điện thoại của bạn và sao lưu phần chữ lên Google Firebase để bạn đăng nhập trên máy khác vẫn còn. Pinmo không bán dữ liệu, không chứa quảng cáo và không dùng công cụ theo dõi hay phân tích.</p>
 
-<h2>Dữ liệu được lưu trên máy</h2>
+<h2>Dữ liệu chúng tôi thu thập</h2>
 <ul>
-  <li><strong>Tài khoản:</strong> email và mật khẩu đã được băm (PBKDF2-HMAC-SHA256, có muối ngẫu nhiên). Pinmo không lưu mật khẩu ở dạng đọc được.</li>
-  <li><strong>Nội dung chuyến đi:</strong> tên chuyến, nơi đến, ngày đi, ảnh bạn chụp hoặc chọn, nhật ký, địa điểm bạn tự gõ, lịch trình, danh sách hành lý, khoản chi và ngân sách.</li>
+  <li><strong>Tài khoản:</strong> email của bạn. Mật khẩu do Firebase Authentication (Google) quản lý; Pinmo không đọc được mật khẩu. Nếu bạn đăng nhập bằng Google, Pinmo nhận email và mã định danh tài khoản Google.</li>
+  <li><strong>Nội dung bạn tạo, phần chữ:</strong> tên chuyến, nơi đến, ngày đi, ghi chú ảnh, nhật ký, địa điểm bạn tự gõ, lịch trình, danh sách hành lý, khoản chi và ngân sách. Phần này được lưu trên Cloud Firestore (Google) dưới tài khoản của bạn, chỉ bạn đọc được.</li>
+  <li><strong>Ảnh:</strong> chỉ lưu trên điện thoại, không tải lên máy chủ.</li>
 </ul>
-<p>Pinmo không lấy vị trí GPS. Địa điểm chỉ là chữ do bạn tự nhập.</p>
+<p>Pinmo không lấy vị trí GPS. Địa điểm chỉ là chữ do bạn tự nhập. Dữ liệu được mã hóa khi truyền (HTTPS).</p>
+
+<h2>Mục đích</h2>
+<p>Dữ liệu chỉ dùng để bạn đăng nhập và xem lại nhật ký của mình trên các máy. Pinmo không chia sẻ dữ liệu cho bên thứ ba, ngoài Google Firebase là nơi lưu trữ.</p>
 
 <h2>Quyền ứng dụng</h2>
 <ul>
   <li><strong>Máy ảnh:</strong> để chụp ảnh trong ứng dụng. Ảnh được lưu trong bộ nhớ riêng của Pinmo.</li>
-  <li><strong>Chọn ảnh:</strong> Pinmo dùng trình chọn ảnh của hệ thống. Pinmo chỉ thấy những ảnh bạn chọn.</li>
+  <li><strong>Chọn ảnh:</strong> Pinmo dùng trình chọn ảnh của hệ thống và chỉ thấy những ảnh bạn chọn.</li>
+  <li><strong>Internet:</strong> để đăng nhập và đồng bộ phần chữ.</li>
 </ul>
 
 <h2>Chia sẻ</h2>
-<p>Pinmo chỉ gửi ảnh hoặc nhật ký sang ứng dụng khác khi chính bạn bấm nút "Chia sẻ" và chọn ứng dụng nhận. Khi bạn bấm vào một địa điểm, Pinmo mở Google Maps với tên địa điểm đó. Từ lúc đó, dữ liệu tuân theo chính sách của ứng dụng bạn chọn.</p>
+<p>Pinmo chỉ gửi ảnh hoặc nhật ký sang ứng dụng khác khi chính bạn bấm "Chia sẻ" và chọn ứng dụng nhận. Khi bạn bấm vào một địa điểm, Pinmo mở Google Maps với tên địa điểm đó.</p>
 
-<h2>Sao lưu</h2>
-<p>Nếu bạn bật sao lưu của Android, hệ thống có thể sao lưu dữ liệu của Pinmo vào tài khoản Google của bạn. Việc này do Android và Google quản lý, Pinmo không đọc được bản sao lưu.</p>
-
-<h2>Xóa dữ liệu</h2>
-<p>Trong ứng dụng, mở menu Tài khoản và chọn <strong>Xóa tài khoản</strong>. Pinmo sẽ xóa tài khoản, mọi chuyến đi và mọi ảnh trên máy. Bạn cũng có thể gỡ ứng dụng để xóa toàn bộ dữ liệu.</p>
+<h2>Xóa tài khoản và dữ liệu</h2>
+<p>Trong ứng dụng: mở menu Tài khoản, chọn <strong>Xóa tài khoản</strong> và nhập mật khẩu để xác nhận. Pinmo xóa ngay tài khoản, mọi dữ liệu trên máy chủ và trên máy.</p>
+<p>Nếu không còn cài ứng dụng: gửi email tới địa chỉ liên hệ bên dưới từ chính email đã đăng ký, tiêu đề "Xóa tài khoản Pinmo". Chúng tôi xóa tài khoản và toàn bộ dữ liệu trong vòng 30 ngày.</p>
 
 <h2>Trẻ em</h2>
 <p>Pinmo không nhắm đến trẻ em dưới 13 tuổi và không cố ý thu thập dữ liệu của trẻ em.</p>

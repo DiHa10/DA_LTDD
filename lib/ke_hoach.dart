@@ -1,6 +1,5 @@
 import 'dart:math';
 
-import 'package:flutter/services.dart';
 import 'package:material_ui/material_ui.dart';
 
 import 'chi_tiet_chuyen.dart';
@@ -331,7 +330,9 @@ class TabChiTieu extends StatelessWidget {
       moTrang(context, FormChiTieu(c, cu: cu));
 
   Future<void> _datNganSach(BuildContext context) async {
-    final o = TextEditingController(text: c.nganSach?.toString());
+    final o = TextEditingController(
+      text: chamNghin(c.nganSach?.toString() ?? ''),
+    );
     final form = GlobalKey<FormState>();
     final ok = await showDialog<bool>(
       context: context,
@@ -343,7 +344,7 @@ class TabChiTieu extends StatelessWidget {
             controller: o,
             autofocus: true,
             keyboardType: TextInputType.number,
-            inputFormatters: [FilteringTextInputFormatter.digitsOnly],
+            inputFormatters: [NhapTien()],
             decoration: const InputDecoration(
               suffixText: 'đ',
               helperText: 'Để trống để bỏ ngân sách',
@@ -365,7 +366,7 @@ class TabChiTieu extends StatelessWidget {
         ],
       ),
     );
-    final so = int.tryParse(o.text);
+    final so = docTien(o.text);
 
     if (ok != true || !context.mounted) return;
     await thu(
@@ -473,7 +474,7 @@ class TabChiTieu extends StatelessWidget {
           const Padding(
             padding: EdgeInsets.all(32),
             child: Text(
-              'Chưa có khoản chi nào.\nBấm "Thêm chi tiêu" để ghi lại.',
+              'Chưa có khoản chi nào.\nBấm + rồi chọn "Thêm chi tiêu".',
               textAlign: TextAlign.center,
             ),
           ),
@@ -589,7 +590,7 @@ class FormChiTieu extends StatefulWidget {
 class _FormChiTieuState extends State<FormChiTieu> {
   final _form = GlobalKey<FormState>();
   late final _soTien = TextEditingController(
-    text: widget.cu?.soTien.toString(),
+    text: chamNghin(widget.cu?.soTien.toString() ?? ''),
   );
   late final _ghiChu = TextEditingController(text: widget.cu?.ghiChu);
   late String _danhMuc = widget.cu?.danhMuc ?? danhMucChi.keys.first;
@@ -623,7 +624,7 @@ class _FormChiTieuState extends State<FormChiTieu> {
         ChiTieu(
           id: widget.cu?.id,
           chuyenId: widget.c.id!,
-          soTien: int.parse(_soTien.text),
+          soTien: docTien(_soTien.text)!,
           danhMuc: _danhMuc,
           ghiChu: _ghiChu.text.trim(),
           ngay: _ngay,
@@ -649,7 +650,7 @@ class _FormChiTieuState extends State<FormChiTieu> {
             controller: _soTien,
             autofocus: widget.cu == null,
             keyboardType: TextInputType.number,
-            inputFormatters: [FilteringTextInputFormatter.digitsOnly],
+            inputFormatters: [NhapTien()],
             style: Theme.of(context).textTheme.headlineSmall,
             decoration: const InputDecoration(
               labelText: 'Số tiền',

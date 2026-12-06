@@ -56,6 +56,7 @@ class _TrangTimKiemState extends State<TrangTimKiem> {
               avatar: const Icon(Icons.star, color: Color(0xFFFFB300)),
               label: const Text('Chỉ yêu thích'),
               selected: _yeuThich,
+              showCheckmark: false,
               onSelected: (v) => setState(() => _yeuThich = v),
             ),
           ),

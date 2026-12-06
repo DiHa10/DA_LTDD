@@ -1,6 +1,5 @@
 import 'dart:io';
 
-import 'package:flutter/services.dart';
 import 'package:image_picker/image_picker.dart';
 import 'package:material_ui/material_ui.dart';
 
@@ -22,7 +21,7 @@ class _FormChuyenDiState extends State<FormChuyenDi> {
   late final _ten = TextEditingController(text: widget.cu?.ten);
   late final _noiDen = TextEditingController(text: widget.cu?.noiDen);
   late final _nganSach = TextEditingController(
-    text: widget.cu?.nganSach?.toString(),
+    text: chamNghin(widget.cu?.nganSach?.toString() ?? ''),
   );
   late DateTimeRange? _ngay = widget.cu == null
       ? null
@@ -89,7 +88,7 @@ class _FormChuyenDiState extends State<FormChuyenDi> {
         ngayDi: _ngay!.start,
         ngayVe: _ngay!.end,
         anhBia: daChep ?? _anhBia,
-        nganSach: int.tryParse(_nganSach.text),
+        nganSach: docTien(_nganSach.text),
       );
       await (widget.cu == null ? csdl.themChuyen(moi) : csdl.suaChuyen(moi));
     });
@@ -174,7 +173,7 @@ class _FormChuyenDiState extends State<FormChuyenDi> {
             const SizedBox(height: 16),
             ListTile(
               shape: RoundedRectangleBorder(
-                borderRadius: BorderRadius.circular(12),
+                borderRadius: BorderRadius.circular(16),
                 side: BorderSide(color: _thieuNgay ? mau.error : mau.outline),
               ),
               leading: const Icon(Icons.date_range),
@@ -197,7 +196,7 @@ class _FormChuyenDiState extends State<FormChuyenDi> {
             TextFormField(
               controller: _nganSach,
               keyboardType: TextInputType.number,
-              inputFormatters: [FilteringTextInputFormatter.digitsOnly],
+              inputFormatters: [NhapTien()],
               decoration: const InputDecoration(
                 labelText: 'Ngân sách (không bắt buộc)',
                 suffixText: 'đ',

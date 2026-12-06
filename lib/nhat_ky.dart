@@ -460,7 +460,7 @@ class TabNhatKy extends StatelessWidget {
   Widget build(BuildContext context) {
     final ds = csdl.nhatKyCua(c.id!);
     if (ds.isEmpty) {
-      return trongRong('Chưa có bài nhật ký.\nBấm "Viết nhật ký" để bắt đầu.');
+      return trongRong('Chưa có bài nhật ký.\nBấm + rồi chọn "Viết nhật ký".');
     }
     return ListView(
       padding: const EdgeInsets.only(bottom: 96),
@@ -490,11 +490,15 @@ class TabTimeline extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final ds = dong(c.id!);
-    if (ds.isEmpty) return trongRong('Chưa có gì trên dòng thời gian.');
+    if (ds.isEmpty) {
+      return trongRong(
+        'Chưa có kỷ niệm nào.\nBấm + để chụp ảnh hoặc viết nhật ký.',
+      );
+    }
     final mau = Theme.of(context).colorScheme;
     final chu = Theme.of(context).textTheme;
     return ListView(
-      padding: const EdgeInsets.fromLTRB(0, 8, 16, 32),
+      padding: const EdgeInsets.fromLTRB(0, 0, 16, 96),
       children: [
         for (final MapEntry(key: ngay, value: muc) in theoNgay(
           ds,
@@ -590,40 +594,6 @@ class _DongAnh extends StatelessWidget {
       ),
     ),
   );
-}
-
-/// CN 13: toàn bộ ảnh của chuyến (chụp nhanh và trong nhật ký).
-class TabAlbum extends StatelessWidget {
-  final ChuyenDi c;
-  const TabAlbum(this.c, {super.key});
-
-  static List<String> anhCua(int chuyenId) => [
-    for (final (_, x) in TabTimeline.dong(chuyenId))
-      if (x is KhoanhKhac) x.anh else ...(x as NhatKy).anh,
-  ];
-
-  @override
-  Widget build(BuildContext context) {
-    final ds = anhCua(c.id!);
-    if (ds.isEmpty) return trongRong('Chưa có ảnh trong chuyến này.');
-    return GridView.count(
-      padding: const EdgeInsets.all(16),
-      crossAxisCount: 3,
-      mainAxisSpacing: 4,
-      crossAxisSpacing: 4,
-      children: [
-        for (final (i, a) in ds.indexed)
-          GestureDetector(
-            onTap: () => moTrang(context, XemAnh(ds, i)),
-            child: Semantics(
-              button: true,
-              label: 'Ảnh ${i + 1}',
-              child: AnhVuong(a, bo: 6),
-            ),
-          ),
-      ],
-    );
-  }
 }
 
 /// Xem ảnh toàn màn hình: vuốt ngang để chuyển, chụm để phóng to.

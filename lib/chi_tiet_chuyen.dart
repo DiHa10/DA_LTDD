@@ -68,6 +68,7 @@ Widget tieuDeMuc(BuildContext context, String chu) => Padding(
   child: Text(chu, style: Theme.of(context).textTheme.titleMedium),
 );
 
+/// Chi tiết chuyến: ảnh bìa thu gọn khi cuộn, 3 mục ở thanh dưới, một nút "+" để thêm.
 class TrangChiTiet extends StatefulWidget {
   final int chuyenId;
   const TrangChiTiet(this.chuyenId, {super.key});
@@ -76,48 +77,96 @@ class TrangChiTiet extends StatefulWidget {
   State<TrangChiTiet> createState() => _TrangChiTietState();
 }
 
-class _TrangChiTietState extends State<TrangChiTiet>
-    with SingleTickerProviderStateMixin {
-  static const _tab = [
-    'Ảnh',
-    'Nhật ký',
-    'Timeline',
-    'Album',
-    'Lịch trình',
-    'Hành lý',
-    'Chi tiêu',
-  ];
-  late final _tc = TabController(length: _tab.length, vsync: this)
-    ..addListener(() => setState(() {}));
+class _TrangChiTietState extends State<TrangChiTiet> {
+  /// 0 Kỷ niệm, 1 Kế hoạch, 2 Chi tiêu.
+  int _muc = 0;
 
-  @override
-  void dispose() {
-    _tc.dispose();
-    super.dispose();
+  /// Kỷ niệm: 0 tất cả (dòng thời gian), 1 ảnh, 2 nhật ký.
+  int _loc = 0;
+
+  /// Kế hoạch: 0 lịch trình, 1 hành lý.
+  int _ke = 0;
+
+  Future<void> _them(ChuyenDi c) async {
+    final viec = await showModalBottomSheet<VoidCallback>(
+      context: context,
+      showDragHandle: true,
+      builder: (context) {
+        Widget dong(IconData icon, String chu, VoidCallback lam) => ListTile(
+          leading: Icon(icon),
+          title: Text(chu),
+          onTap: () => Navigator.pop(context, lam),
+        );
+        return SafeArea(
+          child: Column(
+            mainAxisSize: MainAxisSize.min,
+            children: [
+              dong(
+                Icons.photo_camera_rounded,
+                'Chụp nhanh',
+                () => moTrang(this.context, ChupNhanh(chuyenId: c.id)),
+              ),
+              dong(
+                Icons.edit_note_rounded,
+                'Viết nhật ký',
+                () => moTrang(this.context, FormNhatKy(chuyenId: c.id!)),
+              ),
+              dong(
+                Icons.luggage_rounded,
+                'Thêm đồ',
+                () => TabHanhLy.them(this.context, c.id!),
+              ),
+              dong(
+                Icons.payments_rounded,
+                'Thêm chi tiêu',
+                () => TabChiTieu.sua(this.context, c),
+              ),
+            ],
+          ),
+        );
+      },
+    );
+    viec?.call();
   }
 
-  Widget? _nut(ChuyenDi c) => switch (_tc.index) {
-    0 => FloatingActionButton.extended(
-      onPressed: () => moTrang(context, ChupNhanh(chuyenId: c.id)),
-      icon: const Icon(Icons.photo_camera),
-      label: const Text('Chụp nhanh'),
+  Widget _chon(List<String> nhan, int dang, ValueChanged<int> doi) => Padding(
+    padding: const EdgeInsets.fromLTRB(16, 12, 16, 0),
+    child: Wrap(
+      spacing: 8,
+      children: [
+        for (final (i, t) in nhan.indexed)
+          ChoiceChip(
+            label: Text(t),
+            selected: dang == i,
+            showCheckmark: false,
+            onSelected: (_) => setState(() => doi(i)),
+          ),
+      ],
     ),
-    1 => FloatingActionButton.extended(
-      onPressed: () => moTrang(context, FormNhatKy(chuyenId: c.id!)),
-      icon: const Icon(Icons.edit_note),
-      label: const Text('Viết nhật ký'),
+  );
+
+  Widget _noiDung(ChuyenDi c) => switch (_muc) {
+    0 => Column(
+      crossAxisAlignment: CrossAxisAlignment.stretch,
+      children: [
+        _chon(const ['Tất cả', 'Ảnh', 'Nhật ký'], _loc, (i) => _loc = i),
+        Expanded(
+          child: switch (_loc) {
+            1 => _TabAnh(c),
+            2 => TabNhatKy(c),
+            _ => TabTimeline(c),
+          },
+        ),
+      ],
     ),
-    5 => FloatingActionButton.extended(
-      onPressed: () => TabHanhLy.them(context, c.id!),
-      icon: const Icon(Icons.add),
-      label: const Text('Thêm đồ'),
+    1 => Column(
+      crossAxisAlignment: CrossAxisAlignment.stretch,
+      children: [
+        _chon(const ['Lịch trình', 'Hành lý'], _ke, (i) => _ke = i),
+        Expanded(child: _ke == 0 ? TabLichTrinh(c) : TabHanhLy(c)),
+      ],
     ),
-    6 => FloatingActionButton.extended(
-      onPressed: () => TabChiTieu.sua(context, c),
-      icon: const Icon(Icons.add),
-      label: const Text('Thêm chi tiêu'),
-    ),
-    _ => null,
+    _ => TabChiTieu(c),
   };
 
   @override
@@ -127,55 +176,177 @@ class _TrangChiTietState extends State<TrangChiTiet>
       final c = csdl.timChuyen(widget.chuyenId);
       // Chuyến vừa bị xóa: trang sẽ được đóng ngay sau đó.
       if (c == null) return const Scaffold();
+      final mau = Theme.of(context).colorScheme;
       return Scaffold(
-        appBar: AppBar(
-          title: Text(c.ten),
-          actions: [
-            IconButton(
-              tooltip: 'Sửa chuyến',
-              onPressed: () => moForm(context, c),
-              icon: const Icon(Icons.edit_outlined),
+        body: NestedScrollView(
+          headerSliverBuilder: (context, _) => [
+            SliverOverlapAbsorber(
+              handle: NestedScrollView.sliverOverlapAbsorberHandleFor(context),
+              sliver: SliverAppBar(
+                pinned: true,
+                expandedHeight: 260,
+                backgroundColor: mau.primary,
+                foregroundColor: Colors.white,
+                actions: [
+                  IconButton(
+                    tooltip: 'Sửa chuyến',
+                    onPressed: () => moForm(context, c),
+                    icon: const Icon(Icons.edit_outlined),
+                  ),
+                ],
+                flexibleSpace: _BiaChiTiet(c),
+              ),
             ),
           ],
-          bottom: PreferredSize(
-            preferredSize: const Size.fromHeight(76),
-            child: Column(
-              children: [
-                Padding(
-                  padding: const EdgeInsets.symmetric(horizontal: 16),
-                  child: Text(
-                    '${c.noiDen} · ${dinhDangNgay(c.ngayDi)} – '
-                    '${dinhDangNgay(c.ngayVe)} · ${nhanTrangThai(c, homNay())}',
-                    maxLines: 1,
-                    overflow: TextOverflow.ellipsis,
-                  ),
-                ),
-                TabBar(
-                  controller: _tc,
-                  isScrollable: true,
-                  tabAlignment: TabAlignment.start,
-                  tabs: [for (final t in _tab) Tab(text: t)],
-                ),
-              ],
+          // SliverOverlapAbsorber bớt đúng phần thanh tiêu đề đã ghim; chừa lại chỗ đó
+          // để nội dung không bị che khi cuộn.
+          body: Padding(
+            padding: EdgeInsets.only(
+              top: MediaQuery.paddingOf(context).top + kToolbarHeight,
             ),
+            child: _noiDung(c),
           ),
         ),
-        floatingActionButton: _nut(c),
-        body: TabBarView(
-          controller: _tc,
-          children: [
-            _TabAnh(c),
-            TabNhatKy(c),
-            TabTimeline(c),
-            TabAlbum(c),
-            TabLichTrinh(c),
-            TabHanhLy(c),
-            TabChiTieu(c),
+        floatingActionButton: FloatingActionButton(
+          tooltip: 'Thêm',
+          onPressed: () => _them(c),
+          child: const Icon(Icons.add_rounded),
+        ),
+        bottomNavigationBar: NavigationBar(
+          selectedIndex: _muc,
+          onDestinationSelected: (i) => setState(() => _muc = i),
+          destinations: const [
+            NavigationDestination(
+              icon: Icon(Icons.photo_library_outlined),
+              selectedIcon: Icon(Icons.photo_library_rounded),
+              label: 'Kỷ niệm',
+            ),
+            NavigationDestination(
+              icon: Icon(Icons.checklist_rounded),
+              label: 'Kế hoạch',
+            ),
+            NavigationDestination(
+              icon: Icon(Icons.account_balance_wallet_outlined),
+              selectedIcon: Icon(Icons.account_balance_wallet_rounded),
+              label: 'Chi tiêu',
+            ),
           ],
         ),
       );
     },
   );
+}
+
+/// Ảnh bìa của trang chi tiết. Mở rộng: tên, nơi đến, ngày, số liệu trên ảnh.
+/// Thu gọn: chỉ còn tên nhỏ trên thanh tiêu đề.
+class _BiaChiTiet extends StatelessWidget {
+  final ChuyenDi c;
+  const _BiaChiTiet(this.c);
+
+  @override
+  Widget build(BuildContext context) {
+    final s = context
+        .dependOnInheritedWidgetOfExactType<FlexibleSpaceBarSettings>()!;
+    final mo = ((s.currentExtent - s.minExtent) / (s.maxExtent - s.minExtent))
+        .clamp(0.0, 1.0);
+    final chu = Theme.of(context).textTheme;
+    final soAnh = csdl.khoanhKhacCua(c.id!).length;
+    final soBai = csdl.nhatKyCua(c.id!).length;
+    final chi = csdl.chiTieuCua(c.id!).fold(0, (s, x) => s + x.soTien);
+    const trang = TextStyle(color: Colors.white);
+    return Stack(
+      fit: StackFit.expand,
+      children: [
+        Opacity(
+          opacity: mo,
+          child: Stack(
+            fit: StackFit.expand,
+            children: [
+              AnhBiaChuyen(c),
+              // Nền tối trên và dưới để chữ, nút trắng dễ đọc trên mọi ảnh.
+              const DecoratedBox(
+                decoration: BoxDecoration(
+                  gradient: LinearGradient(
+                    begin: Alignment.topCenter,
+                    end: Alignment.bottomCenter,
+                    colors: [
+                      Colors.black38,
+                      Colors.transparent,
+                      Colors.black87,
+                    ],
+                    stops: [0, 0.3, 1],
+                  ),
+                ),
+              ),
+              Positioned(
+                left: 16,
+                right: 16,
+                bottom: 14,
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  spacing: 6,
+                  children: [
+                    Text(
+                      c.ten,
+                      maxLines: 1,
+                      overflow: TextOverflow.ellipsis,
+                      style: chu.headlineMedium?.copyWith(
+                        color: Colors.white,
+                        fontWeight: FontWeight.w800,
+                      ),
+                    ),
+                    Text(
+                      '${c.noiDen} · ${dinhDangNgay(c.ngayDi)} – '
+                      '${dinhDangNgay(c.ngayVe)} · ${nhanTrangThai(c, homNay())}',
+                      maxLines: 1,
+                      overflow: TextOverflow.ellipsis,
+                      style: trang,
+                    ),
+                    Wrap(
+                      spacing: 8,
+                      runSpacing: 8,
+                      children: [
+                        nhanSo(
+                          context,
+                          Icons.photo_camera_rounded,
+                          '$soAnh ảnh',
+                        ),
+                        nhanSo(context, Icons.menu_book_rounded, '$soBai bài'),
+                        if (chi > 0)
+                          nhanSo(
+                            context,
+                            Icons.payments_rounded,
+                            dinhDangTien(chi),
+                          ),
+                      ],
+                    ),
+                  ],
+                ),
+              ),
+            ],
+          ),
+        ),
+        Positioned(
+          left: 72,
+          right: 72,
+          bottom: 0,
+          height: kToolbarHeight,
+          child: Opacity(
+            opacity: 1 - mo,
+            child: Align(
+              alignment: Alignment.centerLeft,
+              child: Text(
+                c.ten,
+                maxLines: 1,
+                overflow: TextOverflow.ellipsis,
+                style: chu.titleLarge?.copyWith(color: Colors.white),
+              ),
+            ),
+          ),
+        ),
+      ],
+    );
+  }
 }
 
 class _TabAnh extends StatelessWidget {
@@ -186,9 +357,7 @@ class _TabAnh extends StatelessWidget {
   Widget build(BuildContext context) {
     final ds = csdl.khoanhKhacCua(c.id!);
     if (ds.isEmpty) {
-      return trongRong(
-        'Chưa có ảnh nào.\nBấm "Chụp nhanh" để lưu khoảnh khắc.',
-      );
+      return trongRong('Chưa có ảnh nào.\nBấm + rồi chọn "Chụp nhanh".');
     }
     return CustomScrollView(
       slivers: [

@@ -1,4 +1,5 @@
 import 'dart:io';
+import 'dart:math';
 
 import 'package:flutter/foundation.dart';
 import 'package:path/path.dart' as p;
@@ -26,40 +27,71 @@ class CoSoDuLieu extends ChangeNotifier {
 
   static int _dem = 0;
 
+  /// Dữ liệu riêng của tài khoản [uid]: file `pinmo_<uid>.db` và thư mục `anh/<uid>`.
   /// Test truyền [factory], [duongDan], [thuMucAnh] để không đụng dữ liệu thật.
   static Future<CoSoDuLieu> mo({
+    String? uid,
     DatabaseFactory? factory,
     String? duongDan,
     String? thuMucAnh,
   }) async {
     final f = factory ?? databaseFactory;
+    if (duongDan == null) {
+      final goc = await f.getDatabasesPath();
+      final anhGoc = p.join(
+        (await getApplicationDocumentsDirectory()).path,
+        'anh',
+      );
+      duongDan = p.join(goc, uid == null ? 'pinmo.db' : 'pinmo_$uid.db');
+      thuMucAnh ??= uid == null ? anhGoc : p.join(anhGoc, uid);
+      if (uid != null) await _chuyenDuLieuCu(goc, anhGoc, duongDan, thuMucAnh);
+    }
     thuMucAnh ??= p.join(
       (await getApplicationDocumentsDirectory()).path,
       'anh',
     );
     await Directory(thuMucAnh).create(recursive: true);
     final db = await f.openDatabase(
-      duongDan ?? p.join(await f.getDatabasesPath(), 'pinmo.db'),
+      duongDan,
       options: OpenDatabaseOptions(
-        version: 5,
+        version: 6,
         onCreate: (db, _) async {
           await _taoV1(db);
           await _taoV2(db);
           await _taoV3(db);
           await _taoV4(db);
           await _taoV5(db);
+          await _taoV6(db);
         },
         onUpgrade: (db, cu, _) async {
           if (cu < 2) await _taoV2(db);
           if (cu < 3) await _taoV3(db);
           if (cu < 4) await _taoV4(db);
           if (cu < 5) await _taoV5(db);
+          if (cu < 6) await _taoV6(db);
         },
       ),
     );
     final c = CoSoDuLieu._(db, thuMucAnh);
     await c._docLai();
     return csdl = c;
+  }
+
+  /// Bản trước khi có tài khoản Firebase lưu chung pinmo.db và anh/:
+  /// giao cho tài khoản đầu tiên đăng nhập trên máy.
+  static Future<void> _chuyenDuLieuCu(
+    String goc,
+    String anhGoc,
+    String dbMoi,
+    String anhMoi,
+  ) async {
+    final cu = File(p.join(goc, 'pinmo.db'));
+    if (await File(dbMoi).exists() || !await cu.exists()) return;
+    await cu.rename(dbMoi);
+    await Directory(anhMoi).create(recursive: true);
+    await for (final f in Directory(anhGoc).list()) {
+      if (f is File) await f.rename(p.join(anhMoi, p.basename(f.path)));
+    }
   }
 
   static Future<void> _taoV1(Database db) => db.execute('''
@@ -144,6 +176,19 @@ class CoSoDuLieu extends ChangeNotifier {
     for (final b in ['khoanh_khac', 'nhat_ky']) {
       await db.execute(
         'ALTER TABLE $b ADD COLUMN yeu_thich INTEGER NOT NULL DEFAULT 0',
+      );
+    }
+  }
+
+  /// Giai đoạn 6: mã chuyến không đổi giữa các máy, dùng để đồng bộ.
+  static Future<void> _taoV6(Database db) async {
+    await db.execute('ALTER TABLE chuyen_di ADD COLUMN ma TEXT');
+    for (final r in await db.query('chuyen_di', columns: ['id'])) {
+      await db.update(
+        'chuyen_di',
+        {'ma': maMoi()},
+        where: 'id = ?',
+        whereArgs: [r['id']],
       );
     }
   }
@@ -254,7 +299,7 @@ class CoSoDuLieu extends ChangeNotifier {
   }
 
   Future<void> themChuyen(ChuyenDi c) async {
-    await _db.insert('chuyen_di', c.toMap()..remove('id'));
+    await _db.insert('chuyen_di', {...c.toMap()..remove('id'), 'ma': maMoi()});
     await _docLai();
   }
 
@@ -413,4 +458,106 @@ class CoSoDuLieu extends ChangeNotifier {
   }
 
   Future<void> dong() => _db.close();
+
+  // ---- Đồng bộ: một chuyến cùng mọi dòng con thành một Map chỉ có chữ, số. ----
+
+  /// Mã đồng bộ -> id trên máy của mọi chuyến.
+  Future<Map<String, int>> maChuyen() async => {
+    for (final r in await _db.query('chuyen_di', columns: ['id', 'ma']))
+      r['ma'] as String: r['id'] as int,
+  };
+
+  static Map<String, Object?> _bo(Map<String, Object?> m, List<String> cot) =>
+      {...m}..removeWhere((k, _) => cot.contains(k));
+
+  Future<Map<String, Object?>> xuatChuyen(int id) async {
+    final c = (await _db.query(
+      'chuyen_di',
+      where: 'id = ?',
+      whereArgs: [id],
+    )).single;
+    Future<List<Map<String, Object?>>> con(String bang) async => [
+      for (final r in await _db.query(
+        bang,
+        where: 'chuyen_id = ?',
+        whereArgs: [id],
+        orderBy: 'id',
+      ))
+        _bo(r, ['chuyen_id']),
+    ];
+    final nhatKy = await con('nhat_ky');
+    for (final n in nhatKy) {
+      n['anh'] = [
+        for (final r in await _db.query(
+          'nhat_ky_anh',
+          where: 'nhat_ky_id = ?',
+          whereArgs: [n['id']],
+          orderBy: 'thu_tu',
+        ))
+          r['anh'],
+      ];
+    }
+    return {
+      'chuyen': _bo(c, ['id']),
+      'khoanh_khac': await con('khoanh_khac'),
+      'nhat_ky': nhatKy,
+      for (final b in _bangPhu)
+        b: [
+          for (final r in await con(b)) _bo(r, ['id']),
+        ],
+    };
+  }
+
+  /// Thêm một chuyến từ [xuatChuyen] của máy khác; id trên máy được cấp mới.
+  // shortcut: ảnh chỉ có tên file, máy mới không có file thì hiện ô ảnh hỏng; đẩy ảnh lên Storage khi cần.
+  Future<void> nhapChuyen(Map<String, Object?> d) async {
+    List<Map<String, Object?>> ds(String k) => [
+      for (final x in (d[k] as List? ?? const []))
+        Map<String, Object?>.from(x as Map),
+    ];
+    await _db.transaction((t) async {
+      final id = await t.insert(
+        'chuyen_di',
+        Map<String, Object?>.from(d['chuyen']! as Map),
+      );
+      final doiNk = <Object?, int>{};
+      for (final n in ds('nhat_ky')) {
+        final anh = (n.remove('anh') as List?) ?? const [];
+        final moi = await t.insert('nhat_ky', {
+          ..._bo(n, ['id']),
+          'chuyen_id': id,
+        });
+        doiNk[n['id']] = moi;
+        for (var i = 0; i < anh.length; i++) {
+          await t.insert('nhat_ky_anh', {
+            'nhat_ky_id': moi,
+            'anh': anh[i],
+            'thu_tu': i,
+          });
+        }
+      }
+      for (final k in ds('khoanh_khac')) {
+        await t.insert('khoanh_khac', {
+          ..._bo(k, ['id']),
+          'chuyen_id': id,
+          'nhat_ky_id': doiNk[k['nhat_ky_id']],
+        });
+      }
+      for (final b in _bangPhu) {
+        for (final r in ds(b)) {
+          await t.insert(b, {...r, 'chuyen_id': id});
+        }
+      }
+    });
+    await _docLai();
+  }
+}
+
+/// Mã ngẫu nhiên 32 ký tự hex.
+String maMoi() {
+  final r = Random.secure();
+  return [
+    for (var i = 0; i < 16; i++)
+      r.nextInt(256).toRadixString(16).padLeft(2, '0'),
+  ].join();
 }

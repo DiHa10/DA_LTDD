@@ -1,0 +1,47 @@
+{
+  "project_info": {
+    "project_number": "662434449689",
+    "project_id": "pinmo-f2e49",
+    "storage_bucket": "pinmo-f2e49.firebasestorage.app"
+  },
+  "client": [
+    {
+      "client_info": {
+        "mobilesdk_app_id": "1:662434449689:android:169ae50b41c99167a61d88",
+        "android_client_info": {
+          "package_name": "com.OT.pinmo"
+        }
+      },
+      "oauth_client": [
+        {
+          "client_id": "662434449689-nf6ldctrd2cjeofjmcr73m3c4omce4e1.apps.googleusercontent.com",
+          "client_type": 1,
+          "android_info": {
+            "package_name": "com.OT.pinmo",
+            "certificate_hash": "484211c09f4bb6ee00e51e1026279f3626cebf6c"
+          }
+        },
+        {
+          "client_id": "662434449689-4kfqre1n6olfe6ltpugriace2bs9cgf8.apps.googleusercontent.com",
+          "client_type": 3
+        }
+      ],
+      "api_key": [
+        {
+          "current_key": "AIzaSyD-gtV_Dl2quQT-kmClJhYKKlzMv444MqU"
+        }
+      ],
+      "services": {
+        "appinvite_service": {
+          "other_platform_oauth_client": [
+            {
+              "client_id": "662434449689-4kfqre1n6olfe6ltpugriace2bs9cgf8.apps.googleusercontent.com",
+              "client_type": 3
+            }
+          ]
+        }
+      }
+    }
+  ],
+  "configuration_version": "1"
+}

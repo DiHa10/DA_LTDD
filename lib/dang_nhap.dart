@@ -1,3 +1,4 @@
+import 'package:flutter/services.dart';
 import 'package:material_ui/material_ui.dart';
 
 import 'tai_khoan.dart';
@@ -10,13 +11,15 @@ class DangNhap extends StatefulWidget {
   State<DangNhap> createState() => _DangNhapState();
 }
 
+enum _CheDo { dangNhap, dangKy, quen }
+
 class _DangNhapState extends State<DangNhap> {
   final _form = GlobalKey<FormState>();
   final _email = TextEditingController();
   final _matKhau = TextEditingController();
   final _nhapLai = TextEditingController();
-  final bool _dangKy = !taiKhoan.daCo;
-  bool _quen = false, _an = true, _dangLam = false;
+  var _cheDo = _CheDo.dangNhap;
+  bool _an = true, _dangLam = false;
 
   @override
   void dispose() {
@@ -26,41 +29,61 @@ class _DangNhapState extends State<DangNhap> {
     super.dispose();
   }
 
-  Future<void> _gui() async {
-    if (_dangLam || !_form.currentState!.validate()) return;
+  Future<void> _lam(Future<void> Function() viec) async {
+    if (_dangLam) return;
     setState(() => _dangLam = true);
-    await thu(context, () async {
-      if (_dangKy) {
-        await taiKhoan.dangKy(_email.text, _matKhau.text);
-        return;
-      }
-      final ok = _quen
-          ? await taiKhoan.datLai(_email.text, _matKhau.text)
-          : await taiKhoan.vao(_email.text, _matKhau.text);
-      if (!ok && mounted) {
-        baoLoi(context, _quen ? 'Email không đúng' : 'Sai email hoặc mật khẩu');
-      }
-    });
+    await thu(context, viec);
     if (mounted) setState(() => _dangLam = false);
   }
 
-  void _doiQuen() {
-    _form.currentState!.reset();
+  Future<void> _gui() async {
+    if (!_form.currentState!.validate()) return;
+    final dv = taiKhoan.dichVu;
+    await _lam(() async {
+      switch (_cheDo) {
+        case _CheDo.dangNhap:
+          await dv.dangNhap(_email.text, _matKhau.text);
+        case _CheDo.dangKy:
+          await dv.dangKy(_email.text, _matKhau.text);
+        case _CheDo.quen:
+          await dv.guiDatLai(_email.text);
+          if (!mounted) return;
+          baoLoi(
+            context,
+            'Đã gửi email đặt lại mật khẩu tới ${_email.text.trim()}. '
+            'Xem cả thư mục Spam.',
+          );
+          _doi(_CheDo.dangNhap);
+      }
+    });
+  }
+
+  void _doi(_CheDo moi) {
+    _form.currentState?.reset();
     _matKhau.clear();
     _nhapLai.clear();
-    setState(() => _quen = !_quen);
+    setState(() => _cheDo = moi);
   }
 
   @override
   Widget build(BuildContext context) {
+    // Tông đen + xanh nhạt giống màn chụp; nền đen nên chữ thanh trạng thái màu sáng.
+    return AnnotatedRegion<SystemUiOverlayStyle>(
+      value: SystemUiOverlayStyle.light,
+      child: Theme(
+        data: giaoDienToi,
+        child: Builder(builder: _trang),
+      ),
+    );
+  }
+
+  Widget _trang(BuildContext context) {
     final chu = Theme.of(context).textTheme;
-    final mau = Theme.of(context).colorScheme;
-    final datMoi = _dangKy || _quen;
-    final ten = _dangKy
-        ? 'Đăng ký'
-        : _quen
-        ? 'Đặt lại mật khẩu'
-        : 'Đăng nhập';
+    final ten = switch (_cheDo) {
+      _CheDo.dangNhap => 'Đăng nhập',
+      _CheDo.dangKy => 'Đăng ký',
+      _CheDo.quen => 'Quên mật khẩu',
+    };
     return Scaffold(
       body: SafeArea(
         child: Center(
@@ -72,29 +95,39 @@ class _DangNhapState extends State<DangNhap> {
                 crossAxisAlignment: CrossAxisAlignment.stretch,
                 spacing: 14,
                 children: [
-                  Icon(Icons.push_pin, size: 64, color: mau.primary),
+                  Center(
+                    child: ClipRRect(
+                      borderRadius: BorderRadius.circular(30),
+                      child: Image.asset(
+                        'assets/logo/pinmo_play_512.png',
+                        width: 112,
+                        height: 112,
+                        semanticLabel: 'Logo Pinmo',
+                      ),
+                    ),
+                  ),
                   Text(
                     'Pinmo',
-                    style: chu.headlineMedium?.copyWith(
-                      fontWeight: FontWeight.w800,
-                    ),
+                    style: chu.displaySmall,
                     textAlign: TextAlign.center,
                   ),
                   Text(
                     ten,
-                    style: chu.titleMedium,
+                    style: chu.titleLarge?.copyWith(color: xanhNhat),
                     textAlign: TextAlign.center,
                   ),
-                  if (_quen)
-                    Text(
-                      'Pinmo không gửi email. Nhập đúng email '
-                      '${taiKhoan.emailChe} để đặt mật khẩu mới.',
+                  const SizedBox(height: 8),
+                  if (_cheDo == _CheDo.quen)
+                    const Text(
+                      'Nhập email đã đăng ký, Pinmo sẽ gửi đường dẫn '
+                      'để bạn đặt mật khẩu mới.',
                       textAlign: TextAlign.center,
                     ),
                   TextFormField(
                     controller: _email,
                     keyboardType: TextInputType.emailAddress,
                     autocorrect: false,
+                    autofillHints: const [AutofillHints.email],
                     decoration: const InputDecoration(
                       labelText: 'Email',
                       prefixIcon: Icon(Icons.mail_outline),
@@ -105,24 +138,25 @@ class _DangNhapState extends State<DangNhap> {
                         ? null
                         : 'Email không hợp lệ',
                   ),
-                  TextFormField(
-                    controller: _matKhau,
-                    obscureText: _an,
-                    decoration: InputDecoration(
-                      labelText: _quen ? 'Mật khẩu mới' : 'Mật khẩu',
-                      prefixIcon: const Icon(Icons.lock_outline),
-                      suffixIcon: IconButton(
-                        tooltip: _an ? 'Hiện mật khẩu' : 'Ẩn mật khẩu',
-                        onPressed: () => setState(() => _an = !_an),
-                        icon: Icon(
-                          _an ? Icons.visibility : Icons.visibility_off,
+                  if (_cheDo != _CheDo.quen)
+                    TextFormField(
+                      controller: _matKhau,
+                      obscureText: _an,
+                      decoration: InputDecoration(
+                        labelText: 'Mật khẩu',
+                        prefixIcon: const Icon(Icons.lock_outline),
+                        suffixIcon: IconButton(
+                          tooltip: _an ? 'Hiện mật khẩu' : 'Ẩn mật khẩu',
+                          onPressed: () => setState(() => _an = !_an),
+                          icon: Icon(
+                            _an ? Icons.visibility : Icons.visibility_off,
+                          ),
                         ),
                       ),
+                      validator: (v) =>
+                          (v ?? '').length >= 6 ? null : 'Ít nhất 6 ký tự',
                     ),
-                    validator: (v) =>
-                        (v ?? '').length >= 6 ? null : 'Ít nhất 6 ký tự',
-                  ),
-                  if (datMoi)
+                  if (_cheDo == _CheDo.dangKy)
                     TextFormField(
                       controller: _nhapLai,
                       obscureText: _an,
@@ -133,25 +167,64 @@ class _DangNhapState extends State<DangNhap> {
                       validator: (v) =>
                           v == _matKhau.text ? null : 'Mật khẩu không khớp',
                     ),
-                  FilledButton(
-                    style: FilledButton.styleFrom(
-                      minimumSize: const Size.fromHeight(52),
-                    ),
-                    onPressed: _dangLam ? null : _gui,
-                    child: Text(_quen ? 'Đổi mật khẩu' : ten),
-                  ),
-                  if (!_dangKy)
-                    TextButton(
-                      onPressed: _dangLam ? null : _doiQuen,
-                      child: Text(
-                        _quen ? 'Quay lại đăng nhập' : 'Quên mật khẩu?',
+                  if (_cheDo == _CheDo.dangNhap)
+                    Align(
+                      alignment: Alignment.centerRight,
+                      child: TextButton(
+                        onPressed: _dangLam ? null : () => _doi(_CheDo.quen),
+                        child: const Text('Quên mật khẩu?'),
                       ),
                     ),
-                  Text(
-                    'Tài khoản chỉ lưu trên máy này, không gửi đi đâu. '
-                    'Nên dùng mật khẩu riêng cho Pinmo.',
-                    style: chu.bodySmall,
-                    textAlign: TextAlign.center,
+                  FilledButton(
+                    onPressed: _dangLam ? null : _gui,
+                    child: _dangLam
+                        ? const SizedBox.square(
+                            dimension: 22,
+                            child: CircularProgressIndicator(strokeWidth: 3),
+                          )
+                        : Text(switch (_cheDo) {
+                            _CheDo.dangNhap => 'Đăng nhập',
+                            _CheDo.dangKy => 'Tạo tài khoản',
+                            _CheDo.quen => 'Gửi email đặt lại',
+                          }),
+                  ),
+                  if (_cheDo != _CheDo.quen) ...[
+                    const Row(
+                      spacing: 12,
+                      children: [
+                        Expanded(child: Divider()),
+                        Text('hoặc'),
+                        Expanded(child: Divider()),
+                      ],
+                    ),
+                    OutlinedButton.icon(
+                      onPressed: _dangLam
+                          ? null
+                          : () => _lam(taiKhoan.dichVu.dangNhapGoogle),
+                      icon: const Text(
+                        'G',
+                        style: TextStyle(
+                          fontSize: 22,
+                          fontWeight: FontWeight.w800,
+                          color: xanhNhat,
+                        ),
+                      ),
+                      label: const Text('Tiếp tục với Google'),
+                    ),
+                  ],
+                  TextButton(
+                    onPressed: _dangLam
+                        ? null
+                        : () => _doi(
+                            _cheDo == _CheDo.dangNhap
+                                ? _CheDo.dangKy
+                                : _CheDo.dangNhap,
+                          ),
+                    child: Text(switch (_cheDo) {
+                      _CheDo.dangNhap => 'Chưa có tài khoản? Đăng ký',
+                      _CheDo.dangKy => 'Đã có tài khoản? Đăng nhập',
+                      _CheDo.quen => 'Quay lại đăng nhập',
+                    }),
                   ),
                 ],
               ),

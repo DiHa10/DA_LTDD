@@ -1,104 +1,175 @@
-import 'dart:convert';
-import 'dart:math';
+import 'dart:async';
 
-import 'package:crypto/crypto.dart';
+import 'package:firebase_auth/firebase_auth.dart';
 import 'package:flutter/foundation.dart';
-import 'package:shared_preferences/shared_preferences.dart';
+import 'package:google_sign_in/google_sign_in.dart';
+
+import 'tien_ich.dart';
 
 late TaiKhoan taiKhoan;
 
-// shortcut: một tài khoản demo lưu trên máy, đổi sang Firebase Auth khi cần bảo mật thật hoặc nhiều máy.
+class NguoiDung {
+  final String uid;
+  final String email;
+
+  /// Đăng nhập bằng Google (không có mật khẩu Pinmo).
+  final bool google;
+  const NguoiDung(this.uid, this.email, {this.google = false});
+}
+
+/// Nơi giữ tài khoản thật. Test dùng bản giả, app dùng [DichVuFirebase].
+abstract class DichVuTaiKhoan {
+  NguoiDung? get hienTai;
+  Stream<NguoiDung?> get thayDoi;
+  Future<void> dangKy(String email, String matKhau);
+  Future<void> dangNhap(String email, String matKhau);
+  Future<void> dangNhapGoogle();
+  Future<void> guiDatLai(String email);
+  Future<void> dangXuat();
+
+  /// Xác nhận lại danh tính ngay trước khi xóa (Firebase bắt buộc).
+  /// [matKhau] null nếu tài khoản Google.
+  Future<void> xacNhan(String? matKhau);
+  Future<void> xoa();
+}
+
 class TaiKhoan extends ChangeNotifier {
-  static const _khoa = 'tai_khoan';
+  final DichVuTaiKhoan dichVu;
+  late final StreamSubscription<NguoiDung?> _nghe;
+  NguoiDung? _nd;
 
-  final SharedPreferences _prefs;
-  Map<String, dynamic>? _tk;
-
-  TaiKhoan._(this._prefs, this._tk);
-
-  static Future<TaiKhoan> tai() async {
-    final prefs = await SharedPreferences.getInstance();
-    final s = prefs.getString(_khoa);
-    return taiKhoan = TaiKhoan._(
-      prefs,
-      s == null ? null : jsonDecode(s) as Map<String, dynamic>,
-    );
+  TaiKhoan(this.dichVu) : _nd = dichVu.hienTai {
+    _nghe = dichVu.thayDoi.listen((nd) {
+      if (nd?.uid == _nd?.uid) return;
+      _nd = nd;
+      notifyListeners();
+    });
   }
 
-  bool get daCo => _tk != null;
-  bool get dangNhap => _tk?['dangNhap'] == true;
-  String get email => _tk?['email'] as String? ?? '';
+  NguoiDung? get nguoiDung => _nd;
+  bool get dangNhap => _nd != null;
+  String get email => _nd?.email ?? '';
 
-  /// an@gmail.com -> a***@gmail.com
-  String get emailChe => email.replaceRange(1, email.indexOf('@'), '***');
-
-  Future<void> dangKy(String email, String matKhau) {
-    if (daCo) throw StateError('Máy này đã có tài khoản');
-    return _ghi(_tao(email, matKhau));
+  @override
+  void dispose() {
+    _nghe.cancel();
+    super.dispose();
   }
+}
 
-  /// Trả về false nếu sai email hoặc mật khẩu.
-  Future<bool> vao(String email, String matKhau) async {
-    if (!_dungEmail(email) ||
-        _bam(matKhau, _tk!['muoi'] as String) != _tk!['bam']) {
-      return false;
+/// Lỗi Firebase sang câu tiếng Việt cho người dùng.
+LoiNguoiDung loiTaiKhoan(FirebaseAuthException e) =>
+    LoiNguoiDung(switch (e.code) {
+      'invalid-credential' ||
+      'wrong-password' ||
+      'user-not-found' => 'Sai email hoặc mật khẩu',
+      'email-already-in-use' => 'Email này đã có tài khoản, hãy đăng nhập',
+      'invalid-email' => 'Email không hợp lệ',
+      'weak-password' => 'Mật khẩu quá yếu, cần ít nhất 6 ký tự',
+      'network-request-failed' => 'Không có mạng, thử lại sau',
+      'too-many-requests' => 'Thử sai quá nhiều lần, đợi một lát rồi thử lại',
+      'user-disabled' => 'Tài khoản đã bị khóa',
+      'requires-recent-login' => 'Cần đăng nhập lại để làm việc này',
+      'user-mismatch' => 'Tài khoản xác nhận không khớp',
+      'operation-not-allowed' =>
+        'Cách đăng nhập này chưa được bật trên máy chủ Pinmo',
+      _ => 'Lỗi tài khoản (${e.code})',
+    });
+
+class DichVuFirebase implements DichVuTaiKhoan {
+  /// OAuth client loại web trong android/app/google-services.json.
+  static const _webClientId =
+      '662434449689-4kfqre1n6olfe6ltpugriace2bs9cgf8.apps.googleusercontent.com';
+
+  final _auth = FirebaseAuth.instance;
+  Future<void>? _khoiTaoGoogle;
+
+  static NguoiDung? _doi(User? u) => u == null
+      ? null
+      : NguoiDung(
+          u.uid,
+          u.email ?? '',
+          google: u.providerData.any((p) => p.providerId == 'google.com'),
+        );
+
+  @override
+  NguoiDung? get hienTai => _doi(_auth.currentUser);
+
+  @override
+  Stream<NguoiDung?> get thayDoi => _auth.authStateChanges().map(_doi);
+
+  Future<void> _lam(Future<void> Function() viec) async {
+    try {
+      await viec();
+    } on FirebaseAuthException catch (e) {
+      throw loiTaiKhoan(e);
     }
-    await _ghi({..._tk!, 'dangNhap': true});
-    return true;
   }
 
-  /// Pinmo không gửi email, nên chỉ kiểm tra đúng email đã đăng ký.
-  Future<bool> datLai(String email, String matKhau) async {
-    if (!_dungEmail(email)) return false;
-    await _ghi(_tao(email, matKhau));
-    return true;
+  @override
+  Future<void> dangKy(String email, String matKhau) => _lam(
+    () => _auth.createUserWithEmailAndPassword(
+      email: email.trim(),
+      password: matKhau,
+    ),
+  );
+
+  @override
+  Future<void> dangNhap(String email, String matKhau) => _lam(
+    () => _auth.signInWithEmailAndPassword(
+      email: email.trim(),
+      password: matKhau,
+    ),
+  );
+
+  Future<AuthCredential> _theGoogle() async {
+    final g = GoogleSignIn.instance;
+    await (_khoiTaoGoogle ??= g.initialize(serverClientId: _webClientId));
+    try {
+      final tk = await g.authenticate();
+      return GoogleAuthProvider.credential(idToken: tk.authentication.idToken);
+    } on GoogleSignInException catch (e) {
+      throw LoiNguoiDung(
+        e.code == GoogleSignInExceptionCode.canceled
+            ? 'Đã hủy đăng nhập Google'
+            : 'Không đăng nhập Google được (${e.code.name})',
+      );
+    }
   }
 
-  Future<void> ra() => _ghi({..._tk!, 'dangNhap': false});
+  @override
+  Future<void> dangNhapGoogle() async {
+    final the = await _theGoogle();
+    await _lam(() => _auth.signInWithCredential(the));
+  }
 
-  /// Xóa hẳn tài khoản khỏi máy (CH Play bắt buộc có chức năng này).
+  @override
+  Future<void> guiDatLai(String email) {
+    _auth.setLanguageCode('vi');
+    return _lam(() => _auth.sendPasswordResetEmail(email: email.trim()));
+  }
+
+  @override
+  Future<void> dangXuat() async {
+    if (hienTai?.google ?? false) {
+      await GoogleSignIn.instance.signOut().catchError((_) {});
+    }
+    await _auth.signOut();
+  }
+
+  @override
+  Future<void> xacNhan(String? matKhau) async {
+    final u = _auth.currentUser!;
+    final the = matKhau == null
+        ? await _theGoogle()
+        : EmailAuthProvider.credential(email: u.email!, password: matKhau);
+    await _lam(() => u.reauthenticateWithCredential(the));
+  }
+
+  @override
   Future<void> xoa() async {
-    if (!await _prefs.remove(_khoa)) {
-      throw Exception('Không xóa được tài khoản');
-    }
-    _tk = null;
-    notifyListeners();
-  }
-
-  bool _dungEmail(String e) => daCo && _chuan(e) == email;
-
-  String _chuan(String e) => e.trim().toLowerCase();
-
-  Map<String, dynamic> _tao(String email, String matKhau) {
-    final r = Random.secure();
-    final muoi = base64Encode(List.generate(16, (_) => r.nextInt(256)));
-    return {
-      'email': _chuan(email),
-      'muoi': muoi,
-      'bam': _bam(matKhau, muoi),
-      'dangNhap': true,
-    };
-  }
-
-  // PBKDF2-HMAC-SHA256, một khối.
-  String _bam(String matKhau, String muoi) {
-    final hmac = Hmac(sha256, utf8.encode(matKhau));
-    var u = hmac.convert([...base64Decode(muoi), 0, 0, 0, 1]).bytes;
-    final kq = [...u];
-    for (var i = 1; i < 20000; i++) {
-      u = hmac.convert(u).bytes;
-      for (var j = 0; j < kq.length; j++) {
-        kq[j] ^= u[j];
-      }
-    }
-    return base64Encode(kq);
-  }
-
-  Future<void> _ghi(Map<String, dynamic> moi) async {
-    if (!await _prefs.setString(_khoa, jsonEncode(moi))) {
-      throw Exception('Không ghi được tài khoản');
-    }
-    _tk = moi;
-    notifyListeners();
+    final google = hienTai?.google ?? false;
+    await _lam(() => _auth.currentUser!.delete());
+    if (google) await GoogleSignIn.instance.disconnect().catchError((_) {});
   }
 }

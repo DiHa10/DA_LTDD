@@ -90,30 +90,40 @@ Tìm chuyến đi, nhật ký, ảnh mà không cần gõ dấu. Gắn sao cho n
 Gửi ảnh vuông hoặc bài nhật ký cho bạn bè qua ứng dụng bạn chọn.
 
 🔒 RIÊNG TƯ
-Mọi dữ liệu chỉ nằm trên máy của bạn. Không quảng cáo, không theo dõi, không cần mạng.
+Ảnh chỉ nằm trên máy của bạn; nhật ký được sao lưu riêng theo tài khoản. Không quảng cáo, không theo dõi.
 ```
 
 **Danh mục:** Du lịch & Địa phương.
 
 ## 3. Mục "An toàn dữ liệu" (Data safety)
 
+Pinmo dùng Firebase Authentication và Cloud Firestore, nên **có thu thập dữ liệu**.
+
 | Câu hỏi | Trả lời |
 |---|---|
-| Ứng dụng có thu thập hoặc chia sẻ loại dữ liệu người dùng bắt buộc nào không? | **Không** |
-| Dữ liệu có được mã hóa khi truyền đi không? | Không áp dụng (app không gửi dữ liệu lên mạng) |
-| Người dùng có thể yêu cầu xóa dữ liệu không? | Có, bằng chức năng "Xóa tài khoản" trong app |
+| Ứng dụng có thu thập hoặc chia sẻ dữ liệu người dùng không? | **Có** thu thập, **không** chia sẻ |
+| Dữ liệu có được mã hóa khi truyền đi không? | **Có** (HTTPS) |
+| Người dùng có thể yêu cầu xóa dữ liệu không? | **Có**, trong app (Tài khoản → Xóa tài khoản) và qua email |
 
-Lý do trả lời "Không": theo định nghĩa của Google, dữ liệu chỉ lưu trên máy và không gửi ra khỏi thiết bị thì không tính là "thu thập". Việc người dùng tự bấm "Chia sẻ" sang app khác cũng không tính là "chia sẻ".
+Các loại dữ liệu cần khai báo:
 
-**Câu hỏi về tài khoản:** Pinmo có tạo tài khoản, nhưng tài khoản chỉ nằm trên máy. Nếu Play Console hỏi đường dẫn xóa tài khoản trên web, hãy ghi rằng tài khoản chỉ lưu cục bộ và xóa được trong app (Tài khoản → Xóa tài khoản), hoặc bằng cách gỡ ứng dụng.
+| Loại dữ liệu | Thu thập | Bắt buộc | Mục đích |
+|---|---|---|---|
+| Thông tin cá nhân → Địa chỉ email | Có | Bắt buộc | Quản lý tài khoản |
+| Mã nhận dạng → Mã người dùng (User IDs) | Có | Bắt buộc | Quản lý tài khoản |
+| Nội dung trong ứng dụng → Nội dung khác do người dùng tạo | Có | Bắt buộc | Chức năng ứng dụng |
+
+Ảnh **không** khai báo, vì ảnh không rời khỏi máy. Việc người dùng tự bấm "Chia sẻ" sang app khác không tính là "chia sẻ dữ liệu".
+
+**Đường dẫn xóa tài khoản trên web:** Play Console bắt buộc phải có. Dùng chính trang chính sách bảo mật đã đăng, vì trang đó có mục "Xóa tài khoản và dữ liệu" hướng dẫn xóa qua email. Bạn phải tự xử lý những email yêu cầu xóa này.
 
 ## 4. Các mục khai báo khác
 
 - **Quảng cáo:** Không có quảng cáo.
-- **Quyền truy cập ứng dụng:** Cần đăng nhập. Cung cấp cho người duyệt một tài khoản thử, hoặc ghi chú rằng họ có thể tự đăng ký ngay trong app (tài khoản chỉ lưu trên máy).
+- **Quyền truy cập ứng dụng:** Cần đăng nhập. Tạo sẵn một tài khoản thử (email + mật khẩu) và điền vào mục này cho người duyệt.
 - **Phân loại nội dung:** Ứng dụng tiện ích hoặc nhật ký, không có bạo lực, không có cờ bạc. Người dùng **không** tương tác với nhau trong app.
 - **Đối tượng mục tiêu:** từ 13 tuổi trở lên.
-- **Quyền nhạy cảm:** chỉ có CAMERA. App không xin quyền vị trí, đọc bộ nhớ hay ghi âm. Ảnh được chọn qua trình chọn ảnh của hệ thống.
+- **Quyền nhạy cảm:** chỉ có CAMERA (cộng INTERNET để đăng nhập và đồng bộ). App không xin quyền vị trí, đọc bộ nhớ hay ghi âm.
 
 ## 5. Kiểm tra trước khi nộp
 
@@ -121,3 +131,4 @@ Lý do trả lời "Không": theo định nghĩa của Google, dữ liệu chỉ
 - [ ] Đã điền email trong chính sách bảo mật và đăng trang lên mạng.
 - [ ] Đã tạo `key.properties` và build AAB thành công.
 - [ ] Đã cài bản release lên S23+ và thử chụp ảnh, nhật ký, chia sẻ.
+- [ ] Đã thêm SHA-1 của khóa phát hành **và** của khóa ký ứng dụng do Google Play cấp (Play Console → Thiết lập → Tính toàn vẹn của ứng dụng) vào Firebase, nếu không thì nút Google không chạy trên bản tải từ Play.

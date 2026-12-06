@@ -1,3 +1,4 @@
+import 'dart:async';
 import 'dart:convert';
 import 'dart:io';
 import 'dart:ui' as ui;
@@ -10,6 +11,7 @@ import 'package:pinmo/ke_hoach.dart';
 import 'package:pinmo/main.dart';
 import 'package:pinmo/mo_hinh.dart';
 import 'package:pinmo/tai_khoan.dart';
+import 'package:pinmo/tien_ich.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 import 'package:sqflite_common_ffi/sqflite_ffi.dart';
 
@@ -35,6 +37,29 @@ void main() {
     });
   });
   tearDown(() => tam.deleteSync(recursive: true));
+
+  test('ô nhập tiền tự thêm dấu chấm ngăn nghìn', () {
+    TextEditingValue go(String chu, [int? conTro]) =>
+        NhapTien().formatEditUpdate(
+          TextEditingValue.empty,
+          TextEditingValue(
+            text: chu,
+            selection: TextSelection.collapsed(offset: conTro ?? chu.length),
+          ),
+        );
+    expect(go('1500000').text, '1.500.000');
+    expect(go('1500000').selection.baseOffset, 9);
+    expect(go('999').text, '999');
+    expect(go('0050000').text, '50.000');
+    expect(go('').text, '');
+    // Gõ thêm số 0 vào giữa "1.500" (sau số 1): con trỏ vẫn nằm sau số vừa gõ.
+    final v = go('10.500', 2);
+    expect(v.text, '10.500');
+    expect(v.selection.baseOffset, 2);
+    expect(docTien('1.500.000'), 1500000);
+    expect(kiemTien('0'), isNotNull);
+    expect(kiemTien('25.000'), isNull);
+  });
 
   test('trạng thái chuyến đi theo ngày', () {
     final c = chuyen('A', DateTime(2026, 12, 10), DateTime(2026, 12, 12));
@@ -398,25 +423,57 @@ void main() {
     expect(db.hanhLyCua(b), hasLength(1));
   });
 
-  test('tài khoản: đăng ký, đăng nhập, đặt lại, không lưu mật khẩu', () async {
-    SharedPreferences.setMockInitialValues({});
-    await TaiKhoan.tai();
-    await taiKhoan.dangKy(' An@Test.vn ', 'matkhau1');
-    expect(() => taiKhoan.dangKy('b@test.vn', 'matkhau2'), throwsStateError);
-    expect(
-      (await SharedPreferences.getInstance()).getString('tai_khoan'),
-      isNot(contains('matkhau1')),
+  test('xuất chuyến rồi nhập sang máy khác giữ đủ dữ liệu', () async {
+    final a = await moTam();
+    final id = await () async {
+      await a.themChuyen(
+        chuyen('A', DateTime(2026, 5, 1), DateTime(2026, 5, 2)),
+      );
+      return a.chuyenDi.single.id!;
+    }();
+    await a.themKhoanhKhac(anhChup(id, 'k.jpg', DateTime(2026, 5, 1), 'Biển'));
+    await a.luuNhatKy(
+      NhatKy(
+        chuyenId: id,
+        thoiGian: DateTime(2026, 5, 1),
+        tieuDe: 'Bài',
+        anh: ['n.jpg'],
+      ),
+      tu: a.khoanhKhac.single,
     );
-    await taiKhoan.ra();
-    await TaiKhoan.tai();
-    expect(taiKhoan.dangNhap, isFalse);
-    expect(await taiKhoan.vao('an@test.vn', 'sai'), isFalse);
-    expect(await taiKhoan.vao('an@test.vn', 'matkhau1'), isTrue);
-    expect(taiKhoan.emailChe, 'a***@test.vn');
-    await taiKhoan.ra();
-    expect(await taiKhoan.datLai('khac@test.vn', 'matkhau3'), isFalse);
-    expect(await taiKhoan.datLai('an@test.vn', 'matkhau3'), isTrue);
-    expect(await taiKhoan.vao('an@test.vn', 'matkhau1'), isFalse);
+    await a.luuDong(
+      'chi_tieu',
+      ChiTieu(
+        chuyenId: id,
+        soTien: 5000,
+        danhMuc: 'Khác',
+        ngay: DateTime(2026, 5, 1),
+      ).toMap(),
+    );
+    final ma = (await a.maChuyen()).keys.single;
+    // Qua JSON như khi lên Firestore rồi về.
+    final duLieu =
+        jsonDecode(jsonEncode(await a.xuatChuyen(id))) as Map<String, Object?>;
+    await a.dong();
+
+    final b = await CoSoDuLieu.mo(
+      factory: databaseFactoryFfiNoIsolate,
+      duongDan: '${tam.path}/b.db',
+      thuMucAnh: tam.path,
+    );
+    addTearDown(b.dong);
+    await b.themChuyen(
+      chuyen('Có sẵn', DateTime(2026, 1, 1), DateTime(2026, 1, 1)),
+    );
+    await b.nhapChuyen(duLieu);
+    expect((await b.maChuyen()).keys, contains(ma));
+    final c = b.chuyenDi.firstWhere((c) => c.ten == 'A');
+    final k = b.khoanhKhacCua(c.id!).single;
+    final n = b.nhatKyCua(c.id!).single;
+    expect(k.ghiChu, 'Biển');
+    expect(k.nhatKyId, n.id);
+    expect(n.anh, ['n.jpg']);
+    expect(b.chiTieuCua(c.id!).single.soTien, 5000);
   });
 
   // Thao tác cơ sở dữ liệu chạy bằng thời gian thật, nên phải chờ ngoài fake async.
@@ -430,13 +487,18 @@ void main() {
     await tester.pumpAndSettle();
   }
 
-  Future<void> moApp(WidgetTester tester, [CoSoDuLieu? db]) async {
+  Future<void> moApp(
+    WidgetTester tester, [
+    CoSoDuLieu? db,
+    DichVuGia? dichVu,
+  ]) async {
+    final dv = dichVu ?? DichVuGia(dangNhapSan: true);
     await tester.binding.setSurfaceSize(const Size(400, 900));
     addTearDown(() => tester.binding.setSurfaceSize(null));
     final d = db ?? (await tester.runAsync(moTam))!;
     // sqflite dùng lại DB trong bộ nhớ chưa đóng, nên đóng để test sau có DB mới.
     addTearDown(d.dong);
-    await tester.pumpWidget(PinmoApp(moCsdl: () async => d));
+    await tester.pumpWidget(PinmoApp(dichVu: dv, moCsdl: (_) async => d));
     await xong(tester);
   }
 
@@ -446,17 +508,21 @@ void main() {
     await xong(tester);
   }
 
-  testWidgets('đăng ký, đăng xuất, đăng nhập lại', (tester) async {
-    SharedPreferences.setMockInitialValues({});
-    await moApp(tester);
+  testWidgets('đăng ký, đăng xuất, đăng nhập lại, xóa tài khoản', (
+    tester,
+  ) async {
+    final dv = DichVuGia();
+    await moApp(tester, null, dv);
     Future<void> nhap(List<String> ds) async {
       for (var i = 0; i < ds.length; i++) {
         await tester.enterText(find.byType(TextFormField).at(i), ds[i]);
       }
       await tester.tap(find.byType(FilledButton));
-      await tester.pumpAndSettle();
+      await xong(tester);
     }
 
+    await tester.tap(find.text('Chưa có tài khoản? Đăng ký'));
+    await tester.pumpAndSettle();
     await nhap(['sai', '123', '456']);
     expect(find.text('Email không hợp lệ'), findsOneWidget);
     await nhap(['an@test.vn', 'matkhau1', 'matkhau1']);
@@ -467,20 +533,40 @@ void main() {
       await tester.pumpAndSettle();
       await tester.tap(find.text(muc));
       await tester.pumpAndSettle();
-      await tester.tap(find.widgetWithText(FilledButton, muc));
-      await xong(tester);
     }
 
     await menu('Đăng xuất');
+    await tester.tap(find.widgetWithText(FilledButton, 'Đăng xuất'));
+    await xong(tester);
     await nhap(['an@test.vn', 'matkhau2']);
     expect(find.text('Sai email hoặc mật khẩu'), findsOneWidget);
     await nhap(['an@test.vn', 'matkhau1']);
     expect(find.text('Tạo chuyến đi đầu tiên'), findsOneWidget);
 
-    // Xóa tài khoản: quay về màn hình đăng ký, máy không còn tài khoản.
+    // Quên mật khẩu: gửi email đặt lại.
+    await menu('Đăng xuất');
+    await tester.tap(find.widgetWithText(FilledButton, 'Đăng xuất'));
+    await xong(tester);
+    await tester.tap(find.text('Quên mật khẩu?'));
+    await tester.pumpAndSettle();
+    await nhap(['an@test.vn']);
+    expect(dv.daGuiDatLai, ['an@test.vn']);
+    await nhap(['an@test.vn', 'matkhau1']);
+
+    // Xóa tài khoản: sai mật khẩu thì không xóa gì.
     await menu('Xóa tài khoản');
-    expect(taiKhoan.daCo, isFalse);
-    expect(find.text('Đăng ký'), findsWidgets);
+    await tester.enterText(find.byType(TextField).last, 'sai');
+    await tester.tap(find.widgetWithText(FilledButton, 'Xóa tài khoản'));
+    await xong(tester);
+    expect(dv.hienTai, isNotNull);
+    await menu('Xóa tài khoản');
+    await tester.enterText(find.byType(TextField).last, 'matkhau1');
+    await tester.tap(find.widgetWithText(FilledButton, 'Xóa tài khoản'));
+    await xong(tester);
+    expect(dv.hienTai, isNull);
+    expect(find.text('Chưa có tài khoản? Đăng ký'), findsOneWidget);
+    await nhap(['an@test.vn', 'matkhau1']);
+    expect(find.text('Sai email hoặc mật khẩu'), findsOneWidget);
   });
 
   testWidgets('thêm thiếu thông tin, sửa, xóa chuyến đi', (tester) async {
@@ -501,7 +587,7 @@ void main() {
     }))!;
     await moApp(tester, db);
     // Màn mở đầu chọn sẵn chuyến đang đi.
-    expect(find.text('Vũng Tàu ▾'), findsOneWidget);
+    expect(find.bySemanticsLabel('Vũng Tàu ▾'), findsOneWidget);
     await dsChuyen(tester);
     expect(find.text('Sắp tới (1)'), findsOneWidget);
     expect(find.text('Đang đi (1)'), findsOneWidget);
@@ -521,16 +607,14 @@ void main() {
     // Sửa tên từ trang chi tiết.
     await tester.tap(find.text('Đà Lạt').first);
     await tester.pumpAndSettle();
-    expect(find.textContaining('Chưa có ảnh nào'), findsOneWidget);
+    expect(find.textContaining('Chưa có kỷ niệm nào'), findsOneWidget);
     await tester.tap(find.byTooltip('Sửa chuyến'));
     await tester.pumpAndSettle();
     await tester.enterText(find.byType(TextFormField).first, 'Đà Lạt mộng mơ');
     await tester.tap(find.text('Lưu chuyến đi'));
     await xong(tester);
-    expect(
-      find.text('Đà Lạt mộng mơ'),
-      findsOneWidget,
-    ); // tiêu đề trang chi tiết
+    // Tiêu đề trang chi tiết: tên lớn trên ảnh bìa và tên nhỏ khi thu gọn.
+    expect(find.text('Đà Lạt mộng mơ'), findsNWidgets(2));
     tester.state<NavigatorState>(find.byType(Navigator)).pop();
     await tester.pumpAndSettle();
     expect(find.text('Đà Lạt mộng mơ'), findsOneWidget);
@@ -611,7 +695,9 @@ void main() {
     await tester.tap(find.text('Nhật ký'));
     await xong(tester);
     expect(find.text('Bãi Sao'), findsOneWidget); // bài viết từ ảnh
-    await tester.tap(find.widgetWithText(FloatingActionButton, 'Viết nhật ký'));
+    await tester.tap(find.byTooltip('Thêm'));
+    await xong(tester);
+    await tester.tap(find.text('Viết nhật ký'));
     await xong(tester);
     await tester.enterText(find.byType(TextFormField).first, 'Chợ đêm');
     await tester.enterText(find.byType(TextFormField).last, 'Ăn hải sản');
@@ -628,23 +714,13 @@ void main() {
     expect(find.textContaining('😄'), findsOneWidget);
 
     // Timeline: đủ 2 ảnh và 2 bài, cũ nhất trước.
-    await tester.tap(find.text('Timeline'));
+    await tester.tap(find.text('Tất cả'));
     await xong(tester);
     final y = [
       for (final t in ['Bãi Sao', 'Lặn biển'])
         tester.getTopLeft(find.text(t).first).dy,
     ];
     expect(y[0], lessThan(y[1]));
-
-    // Album: 3 ảnh (2 chụp nhanh + 1 trong bài), vuốt sang ảnh kế.
-    await tester.tap(find.text('Album'));
-    await xong(tester);
-    await tester.tap(find.bySemanticsLabel('Ảnh 1'));
-    await xong(tester);
-    expect(find.text('1/3'), findsOneWidget);
-    await tester.fling(find.byType(PageView), const Offset(-300, 0), 1000);
-    await xong(tester);
-    expect(find.text('2/3'), findsOneWidget);
   });
 
   testWidgets('hành lý gợi ý, chi tiêu và ngân sách', (tester) async {
@@ -663,8 +739,8 @@ void main() {
     final id = db.chuyenDi.single.id!;
 
     // Hành lý: dùng gợi ý, đánh dấu một món.
-    await tester.ensureVisible(find.text('Hành lý'));
-    await tester.pumpAndSettle();
+    await tester.tap(find.text('Kế hoạch'));
+    await xong(tester);
     await tester.tap(find.text('Hành lý'));
     await xong(tester);
     await tester.tap(find.text('Dùng danh sách gợi ý'));
@@ -676,8 +752,6 @@ void main() {
     expect(find.text('Đã soạn 1/$tongDo'), findsOneWidget);
 
     // Chi tiêu: đặt ngân sách, thêm 2 khoản, thấy biểu đồ.
-    await tester.ensureVisible(find.text('Chi tiêu'));
-    await tester.pumpAndSettle();
     await tester.tap(find.text('Chi tiêu'));
     await xong(tester);
     await tester.tap(find.text('Đặt ngân sách'));
@@ -696,9 +770,9 @@ void main() {
     expect(db.chuyenDi.single.nganSach, 1000000);
 
     Future<void> them(String tien, String muc) async {
-      await tester.tap(
-        find.widgetWithText(FloatingActionButton, 'Thêm chi tiêu'),
-      );
+      await tester.tap(find.byTooltip('Thêm'));
+      await xong(tester);
+      await tester.tap(find.text('Thêm chi tiêu'));
       await xong(tester);
       await tester.enterText(find.byType(TextFormField).first, tien);
       await tester.tap(find.textContaining(muc));
@@ -755,4 +829,70 @@ void main() {
     expect(find.text('Ảnh (1)'), findsOneWidget);
     expect(find.text('Chuyến đi (1)'), findsNothing);
   });
+}
+
+/// Tài khoản giả thay Firebase trong test.
+class DichVuGia implements DichVuTaiKhoan {
+  final _matKhau = <String, String>{};
+  final _s = StreamController<NguoiDung?>.broadcast();
+  final daGuiDatLai = <String>[];
+  NguoiDung? _nd;
+
+  DichVuGia({bool dangNhapSan = false}) {
+    if (dangNhapSan) {
+      _matKhau['an@test.vn'] = 'matkhau1';
+      _nd = const NguoiDung('u1', 'an@test.vn');
+    }
+  }
+
+  void _dat(NguoiDung? nd) {
+    _nd = nd;
+    _s.add(nd);
+  }
+
+  @override
+  NguoiDung? get hienTai => _nd;
+
+  @override
+  Stream<NguoiDung?> get thayDoi => _s.stream;
+
+  @override
+  Future<void> dangKy(String email, String matKhau) async {
+    final e = email.trim();
+    if (_matKhau.containsKey(e)) throw const LoiNguoiDung('Email đã có');
+    _matKhau[e] = matKhau;
+    _dat(NguoiDung('u_$e', e));
+  }
+
+  @override
+  Future<void> dangNhap(String email, String matKhau) async {
+    final e = email.trim();
+    if (_matKhau[e] != matKhau) {
+      throw const LoiNguoiDung('Sai email hoặc mật khẩu');
+    }
+    _dat(NguoiDung('u_$e', e));
+  }
+
+  @override
+  Future<void> dangNhapGoogle() async =>
+      _dat(const NguoiDung('g', 'g@gmail.com', google: true));
+
+  @override
+  Future<void> guiDatLai(String email) async => daGuiDatLai.add(email.trim());
+
+  @override
+  Future<void> dangXuat() async => _dat(null);
+
+  @override
+  Future<void> xacNhan(String? matKhau) async {
+    if (matKhau != null && _matKhau[_nd!.email] != matKhau) {
+      throw const LoiNguoiDung('Sai email hoặc mật khẩu');
+    }
+  }
+
+  @override
+  Future<void> xoa() async {
+    _matKhau.remove(_nd!.email);
+    _dat(null);
+  }
 }
