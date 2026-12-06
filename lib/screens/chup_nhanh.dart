@@ -8,6 +8,7 @@ import 'package:pinmo/models/mo_hinh.dart';
 import 'package:pinmo/screens/chi_tiet_chuyen.dart';
 import 'package:pinmo/screens/form_chuyen_di.dart';
 import 'package:pinmo/screens/trang_chuyen_di.dart';
+import 'package:pinmo/utils/ngon_ngu.dart';
 import 'package:pinmo/utils/tien_ich.dart';
 
 /// Chụp nhanh kiểu Locket: khung vuông, ghi chú ngắn, tự gắn giờ và địa điểm.
@@ -106,7 +107,7 @@ class _ChupNhanhState extends State<ChupNhanh> with WidgetsBindingObserver {
       // CameraX: dispose() gỡ mọi use case, kể cả của camera mới, nên phải tắt cái cũ trước.
       await _tatCamera();
       if (_ds.isEmpty) {
-        setState(() => _loi = 'Máy không có camera.');
+        setState(() => _loi = tr('Máy không có camera.'));
         return;
       }
       final c = CameraController(
@@ -129,12 +130,13 @@ class _ChupNhanhState extends State<ChupNhanh> with WidgetsBindingObserver {
       setState(
         () => _loi =
             e.code.contains('AccessDenied') || e.code.contains('ermission')
-            ? 'Pinmo chưa được dùng camera.\n'
-                  'Vào Cài đặt > Ứng dụng > Pinmo > Quyền để cho phép.'
-            : 'Không mở được camera: ${e.description ?? e.code}',
+            ? tr(
+                'Pinmo chưa được dùng camera.\nVào Cài đặt > Ứng dụng > Pinmo > Quyền để cho phép.',
+              )
+            : tr('Không mở được camera: {}', [e.description ?? e.code]),
       );
     } catch (e) {
-      if (mounted) setState(() => _loi = 'Không mở được camera.');
+      if (mounted) setState(() => _loi = tr('Không mở được camera.'));
     } finally {
       _dangMo = false;
     }
@@ -192,10 +194,10 @@ class _ChupNhanhState extends State<ChupNhanh> with WidgetsBindingObserver {
               shrinkWrap: true,
               padding: const EdgeInsets.fromLTRB(16, 0, 16, 16),
               children: [
-                const Padding(
+                Padding(
                   padding: EdgeInsets.fromLTRB(4, 0, 4, 12),
                   child: Text(
-                    'Chụp vào chuyến',
+                    tr('Chụp vào chuyến'),
                     style: TextStyle(fontSize: 22, fontWeight: FontWeight.w800),
                   ),
                 ),
@@ -246,8 +248,8 @@ class _ChupNhanhState extends State<ChupNhanh> with WidgetsBindingObserver {
                       child: const Icon(Icons.add_rounded),
                     ),
                   ),
-                  title: const Text(
-                    'Tạo chuyến mới',
+                  title: Text(
+                    tr('Tạo chuyến mới'),
                     style: TextStyle(fontWeight: FontWeight.w700),
                   ),
                   onTap: () => Navigator.pop(context, -1),
@@ -300,7 +302,7 @@ class _ChupNhanhState extends State<ChupNhanh> with WidgetsBindingObserver {
     if (ok && !widget.trangDau) {
       Navigator.pop(context);
     } else if (ok) {
-      baoLoi(context, 'Đã lưu vào ${chuyen.ten}');
+      baoLoi(context, tr('Đã lưu vào {}', [chuyen.ten]));
     }
   }
 
@@ -312,7 +314,7 @@ class _ChupNhanhState extends State<ChupNhanh> with WidgetsBindingObserver {
         child: FilledButton.icon(
           onPressed: () => _sang(const FormChuyenDi()),
           icon: const Icon(Icons.add),
-          label: const Text('Tạo chuyến đi đầu tiên'),
+          label: Text(tr('Tạo chuyến đi đầu tiên')),
         ),
       );
     } else if (_anh != null) {
@@ -353,7 +355,7 @@ class _ChupNhanhState extends State<ChupNhanh> with WidgetsBindingObserver {
 
   Widget _nutChup(ColorScheme mau) => Semantics(
     button: true,
-    label: 'Chụp',
+    label: tr('Chụp'),
     child: GestureDetector(
       onTap: _chup,
       child: Container(
@@ -381,14 +383,14 @@ class _ChupNhanhState extends State<ChupNhanh> with WidgetsBindingObserver {
         _flash == FlashMode.off || _camTruoc
             ? Icons.flash_off_rounded
             : Icons.flash_on_rounded,
-        tooltip: 'Đèn flash',
+        tooltip: tr('Đèn flash'),
         co: 56,
         onPressed: _cam == null || _camTruoc ? null : _doiFlash,
       ),
       _nutChup(mau),
       NutTron(
         Icons.cameraswitch_rounded,
-        tooltip: 'Đổi camera',
+        tooltip: tr('Đổi camera'),
         co: 56,
         onPressed: _camKia < 0 ? null : _doiCamera,
       ),
@@ -400,17 +402,17 @@ class _ChupNhanhState extends State<ChupNhanh> with WidgetsBindingObserver {
       controller: _ghiChu,
       maxLength: 60,
       textCapitalization: TextCapitalization.sentences,
-      decoration: const InputDecoration(
-        labelText: 'Ghi chú',
-        hintText: 'Đang nghĩ gì?',
+      decoration: InputDecoration(
+        labelText: tr('Ghi chú'),
+        hintText: tr('Đang nghĩ gì?'),
       ),
     ),
     const SizedBox(height: 8),
     TextField(
       controller: _diaDiem,
       textCapitalization: TextCapitalization.words,
-      decoration: const InputDecoration(
-        labelText: 'Ở đâu?',
+      decoration: InputDecoration(
+        labelText: tr('Ở đâu?'),
         prefixIcon: Icon(Icons.place_outlined),
       ),
     ),
@@ -426,13 +428,13 @@ class _ChupNhanhState extends State<ChupNhanh> with WidgetsBindingObserver {
         Expanded(
           child: OutlinedButton(
             onPressed: _dangLuu ? null : _chupLai,
-            child: const Text('Chụp lại'),
+            child: Text(tr('Chụp lại')),
           ),
         ),
         Expanded(
           child: FilledButton(
             onPressed: _dangLuu ? null : _luu,
-            child: const Text('Lưu'),
+            child: Text(tr('Lưu')),
           ),
         ),
       ],
@@ -446,7 +448,7 @@ class _ChupNhanhState extends State<ChupNhanh> with WidgetsBindingObserver {
       children: [
         NutTron(
           Icons.luggage_rounded,
-          tooltip: 'Chuyến đi',
+          tooltip: tr('Chuyến đi'),
           onPressed: () => _sang(const TrangChuyenDi()),
         ),
         Expanded(
@@ -527,7 +529,9 @@ class _ChupNhanhState extends State<ChupNhanh> with WidgetsBindingObserver {
                   size: 22,
                 ),
                 Text(
-                  ds.isEmpty ? 'Lịch sử' : 'Lịch sử · ${ds.length} ảnh',
+                  ds.isEmpty
+                      ? tr('Lịch sử')
+                      : tr('Lịch sử · {}', [dem(ds.length, 'ảnh')]),
                   style: chu,
                 ),
                 const Icon(
@@ -539,8 +543,10 @@ class _ChupNhanhState extends State<ChupNhanh> with WidgetsBindingObserver {
             ),
             const SizedBox(height: 14),
             if (ds.isEmpty)
-              const Text(
-                'Chưa có ảnh nào trong chuyến này.\nBấm nút tròn để chụp tấm đầu tiên.',
+              Text(
+                tr(
+                  'Chưa có ảnh nào trong chuyến này.\nBấm nút tròn để chụp tấm đầu tiên.',
+                ),
                 textAlign: TextAlign.center,
                 style: TextStyle(fontSize: 15, color: Colors.white70),
               )
@@ -554,7 +560,9 @@ class _ChupNhanhState extends State<ChupNhanh> with WidgetsBindingObserver {
                           ? Semantics(
                               button: true,
                               label: ds[i].ghiChu.isEmpty
-                                  ? 'Ảnh lúc ${dinhDangGio(ds[i].thoiGian)}'
+                                  ? tr('Ảnh lúc {}', [
+                                      dinhDangGio(ds[i].thoiGian),
+                                    ])
                                   : ds[i].ghiChu,
                               child: GestureDetector(
                                 onTap: () => _sang(XemKhoanhKhac(ds[i].id!)),

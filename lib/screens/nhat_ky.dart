@@ -6,6 +6,7 @@ import 'package:pinmo/data/co_so_du_lieu.dart';
 import 'package:pinmo/models/mo_hinh.dart';
 import 'package:pinmo/screens/chi_tiet_chuyen.dart';
 import 'package:pinmo/utils/chia_se.dart';
+import 'package:pinmo/utils/ngon_ngu.dart';
 import 'package:pinmo/utils/tien_ich.dart';
 
 const _toiDaAnh = 10;
@@ -160,10 +161,10 @@ class _FormNhatKyState extends State<FormNhatKy> {
   @override
   Widget build(BuildContext context) {
     String? batBuoc(String? v) =>
-        (v ?? '').trim().isEmpty ? 'Không được để trống' : null;
+        (v ?? '').trim().isEmpty ? tr('Không được để trống') : null;
     return Scaffold(
       appBar: AppBar(
-        title: Text(widget.cu == null ? 'Viết nhật ký' : 'Sửa nhật ký'),
+        title: Text(widget.cu == null ? tr('Viết nhật ký') : tr('Sửa nhật ký')),
       ),
       body: Form(
         key: _form,
@@ -198,7 +199,7 @@ class _FormNhatKyState extends State<FormNhatKy> {
                             right: 0,
                             top: 0,
                             child: IconButton.filledTonal(
-                              tooltip: 'Bỏ ảnh ${i + 1}',
+                              tooltip: tr('Bỏ ảnh {}', [i + 1]),
                               visualDensity: VisualDensity.compact,
                               onPressed: () => setState(() => _anh.removeAt(i)),
                               icon: const Icon(Icons.close, size: 16),
@@ -224,7 +225,7 @@ class _FormNhatKyState extends State<FormNhatKy> {
                           children: [
                             const Icon(Icons.add_photo_alternate_outlined),
                             Text(
-                              'Thêm ảnh\n${_anh.length}/$_toiDaAnh',
+                              tr('Thêm ảnh\n{}/{}', [_anh.length, _toiDaAnh]),
                               textAlign: TextAlign.center,
                             ),
                           ],
@@ -249,28 +250,28 @@ class _FormNhatKyState extends State<FormNhatKy> {
             TextFormField(
               controller: _tieuDe,
               textCapitalization: TextCapitalization.sentences,
-              decoration: const InputDecoration(labelText: 'Tiêu đề'),
+              decoration: InputDecoration(labelText: tr('Tiêu đề')),
               validator: batBuoc,
             ),
             const SizedBox(height: 16),
             TextFormField(
               controller: _diaDiem,
               textCapitalization: TextCapitalization.words,
-              decoration: const InputDecoration(
-                labelText: 'Địa điểm',
+              decoration: InputDecoration(
+                labelText: tr('Địa điểm'),
                 prefixIcon: Icon(Icons.place_outlined),
               ),
             ),
             const SizedBox(height: 16),
             _chonEmoji(
-              'Tâm trạng',
+              tr('Tâm trạng'),
               tamTrangDs,
               _tamTrang,
               (e) => _tamTrang = e,
             ),
             const SizedBox(height: 12),
             _chonEmoji(
-              'Thời tiết',
+              tr('Thời tiết'),
               thoiTietDs,
               _thoiTiet,
               (e) => _thoiTiet = e,
@@ -281,9 +282,9 @@ class _FormNhatKyState extends State<FormNhatKy> {
               minLines: 6,
               maxLines: null,
               textCapitalization: TextCapitalization.sentences,
-              decoration: const InputDecoration(
-                labelText: 'Nội dung',
-                hintText: 'Hôm nay thế nào?',
+              decoration: InputDecoration(
+                labelText: tr('Nội dung'),
+                hintText: tr('Hôm nay thế nào?'),
                 alignLabelWithHint: true,
               ),
               validator: batBuoc,
@@ -294,7 +295,7 @@ class _FormNhatKyState extends State<FormNhatKy> {
                 minimumSize: const Size.fromHeight(52),
               ),
               onPressed: _dangLuu ? null : _luu,
-              child: const Text('Lưu nhật ký'),
+              child: Text(tr('Lưu nhật ký')),
             ),
           ],
         ),
@@ -312,8 +313,10 @@ class XemNhatKy extends StatelessWidget {
   Future<void> _xoa(BuildContext context, NhatKy n) async {
     if (await hoi(
           context,
-          'Xóa bài "${n.tieuDe}" cùng ảnh trong bài? Không hoàn tác được.',
-          dongY: 'Xóa',
+          tr('Xóa bài "{}" cùng ảnh trong bài? Không hoàn tác được.', [
+            n.tieuDe,
+          ]),
+          dongY: tr('Xóa'),
         ) &&
         context.mounted &&
         await thu(context, () => csdl.xoaNhatKy(n)) &&
@@ -331,22 +334,22 @@ class XemNhatKy extends StatelessWidget {
       final chu = Theme.of(context).textTheme;
       return Scaffold(
         appBar: AppBar(
-          title: const Text('Nhật ký'),
+          title: Text(tr('Nhật ký')),
           actions: [
             NutYeuThich('nhat_ky', n.id!, n.yeuThich),
             IconButton(
-              tooltip: 'Chia sẻ',
+              tooltip: tr('Chia sẻ'),
               onPressed: () => chiaSeNhatKy(context, n),
               icon: const Icon(Icons.share_outlined),
             ),
             IconButton(
-              tooltip: 'Sửa bài',
+              tooltip: tr('Sửa bài'),
               onPressed: () =>
                   moTrang(context, FormNhatKy(chuyenId: n.chuyenId, cu: n)),
               icon: const Icon(Icons.edit_outlined),
             ),
             IconButton(
-              tooltip: 'Xóa bài',
+              tooltip: tr('Xóa bài'),
               onPressed: () => _xoa(context, n),
               icon: const Icon(Icons.delete_outline),
             ),
@@ -430,7 +433,7 @@ class TheNhatKy extends StatelessWidget {
                         if (n.yeuThich) '⭐',
                         dinhDangGio(n.thoiGian),
                         if (_camXuc(n).isNotEmpty) _camXuc(n),
-                        if (n.anh.length > 1) '${n.anh.length} ảnh',
+                        if (n.anh.length > 1) dem(n.anh.length, 'ảnh'),
                       ].join(' · '),
                       style: chu.bodySmall,
                     ),
@@ -459,7 +462,9 @@ class TabNhatKy extends StatelessWidget {
   Widget build(BuildContext context) {
     final ds = csdl.nhatKyCua(c.id!);
     if (ds.isEmpty) {
-      return trongRong('Chưa có bài nhật ký.\nBấm + rồi chọn "Viết nhật ký".');
+      return trongRong(
+        tr('Chưa có bài nhật ký.\nBấm + rồi chọn "Viết nhật ký".'),
+      );
     }
     return ListView(
       padding: const EdgeInsets.only(bottom: 96),
@@ -491,7 +496,7 @@ class TabTimeline extends StatelessWidget {
     final ds = dong(c.id!);
     if (ds.isEmpty) {
       return trongRong(
-        'Chưa có kỷ niệm nào.\nBấm + để chụp ảnh hoặc viết nhật ký.',
+        tr('Chưa có kỷ niệm nào.\nBấm + để chụp ảnh hoặc viết nhật ký.'),
       );
     }
     final mau = Theme.of(context).colorScheme;
@@ -583,7 +588,7 @@ class _DongAnh extends StatelessWidget {
             SizedBox(width: 56, child: AnhVuong(k.anh, bo: 10)),
             Expanded(
               child: Text(
-                k.ghiChu.isEmpty ? 'Ảnh chụp nhanh' : k.ghiChu,
+                k.ghiChu.isEmpty ? tr('Ảnh chụp nhanh') : k.ghiChu,
                 maxLines: 2,
                 overflow: TextOverflow.ellipsis,
               ),

@@ -8,6 +8,7 @@ import 'package:pinmo/models/mo_hinh.dart';
 import 'package:pinmo/screens/chi_tiet_chuyen.dart';
 import 'package:pinmo/screens/form_chuyen_di.dart';
 import 'package:pinmo/screens/tim_kiem.dart';
+import 'package:pinmo/utils/ngon_ngu.dart';
 import 'package:pinmo/utils/tien_ich.dart';
 
 Future<void> moForm(BuildContext context, [ChuyenDi? cu]) => Navigator.push(
@@ -16,9 +17,9 @@ Future<void> moForm(BuildContext context, [ChuyenDi? cu]) => Navigator.push(
 );
 
 String nhanTrangThai(ChuyenDi c, DateTime hom) => switch (c.trangThai(hom)) {
-  TrangThai.sapToi => 'Còn ${c.conNgay(hom)} ngày',
-  TrangThai.dangDi => 'Ngày ${c.ngayThu(hom)}/${c.tongNgay}',
-  TrangThai.daXong => 'Đã xong',
+  TrangThai.sapToi => tr('Còn {} ngày', [c.conNgay(hom)]),
+  TrangThai.dangDi => tr('Ngày {}/{}', [c.ngayThu(hom), c.tongNgay]),
+  TrangThai.daXong => tr('Đã xong'),
 };
 
 /// Nút tài khoản: email, đăng xuất, xóa tài khoản.
@@ -28,8 +29,8 @@ class MenuTaiKhoan extends StatelessWidget {
   Future<void> _dangXuat(BuildContext context) async {
     if (await hoi(
           context,
-          'Đăng xuất? Dữ liệu vẫn được giữ trên máy và trên mây.',
-          dongY: 'Đăng xuất',
+          tr('Đăng xuất? Dữ liệu vẫn được giữ trên máy và trên mây.'),
+          dongY: tr('Đăng xuất'),
         ) &&
         context.mounted) {
       await thu(context, () async {
@@ -47,25 +48,26 @@ class MenuTaiKhoan extends StatelessWidget {
     return showDialog<String>(
       context: context,
       builder: (context) => AlertDialog(
-        title: const Text('Xóa tài khoản?'),
+        title: Text(tr('Xóa tài khoản?')),
         content: Column(
           mainAxisSize: MainAxisSize.min,
           crossAxisAlignment: CrossAxisAlignment.start,
           spacing: 12,
           children: [
-            const Text(
-              'Mọi chuyến đi, nhật ký và ảnh trên máy này và trên mây '
-              'sẽ bị xóa. Không hoàn tác được.',
+            Text(
+              tr(
+                'Mọi chuyến đi, nhật ký và ảnh trên máy này và trên mây sẽ bị xóa. Không hoàn tác được.',
+              ),
             ),
             if (google)
-              const Text('Bạn sẽ cần chọn lại tài khoản Google để xác nhận.')
+              Text(tr('Bạn sẽ cần chọn lại tài khoản Google để xác nhận.'))
             else
               TextField(
                 controller: o,
                 obscureText: true,
                 autofocus: true,
-                decoration: const InputDecoration(
-                  labelText: 'Mật khẩu để xác nhận',
+                decoration: InputDecoration(
+                  labelText: tr('Mật khẩu để xác nhận'),
                 ),
               ),
           ],
@@ -73,14 +75,14 @@ class MenuTaiKhoan extends StatelessWidget {
         actions: [
           TextButton(
             onPressed: () => Navigator.pop(context),
-            child: const Text('Hủy'),
+            child: Text(tr('Hủy')),
           ),
           FilledButton(
             style: FilledButton.styleFrom(
               backgroundColor: Theme.of(context).colorScheme.error,
             ),
             onPressed: () => Navigator.pop(context, google ? '' : o.text),
-            child: const Text('Xóa tài khoản'),
+            child: Text(tr('Xóa tài khoản')),
           ),
         ],
       ),
@@ -101,8 +103,8 @@ class MenuTaiKhoan extends StatelessWidget {
   }
 
   @override
-  Widget build(BuildContext context) => PopupMenuButton<bool>(
-    tooltip: 'Tài khoản',
+  Widget build(BuildContext context) => PopupMenuButton<int>(
+    tooltip: tr('Tài khoản'),
     icon: CircleAvatar(
       radius: 20,
       backgroundColor: xanhNhat,
@@ -114,7 +116,11 @@ class MenuTaiKhoan extends StatelessWidget {
     ),
     shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(20)),
     position: PopupMenuPosition.under,
-    onSelected: (xoa) => xoa ? _xoaTaiKhoan(context) : _dangXuat(context),
+    onSelected: (chon) => switch (chon) {
+      0 => doiNgonNguKia(),
+      1 => _dangXuat(context),
+      _ => _xoaTaiKhoan(context),
+    },
     itemBuilder: (context) {
       final m = Theme.of(context).colorScheme;
       final email = taiKhoan.email;
@@ -137,7 +143,7 @@ class MenuTaiKhoan extends StatelessWidget {
                   crossAxisAlignment: CrossAxisAlignment.start,
                   children: [
                     Text(
-                      'Tài khoản trên máy này',
+                      tr('Tài khoản trên máy này'),
                       style: TextStyle(fontSize: 12, color: m.onSurfaceVariant),
                     ),
                     Text(
@@ -155,22 +161,30 @@ class MenuTaiKhoan extends StatelessWidget {
           ),
         ),
         const PopupMenuDivider(),
-        const PopupMenuItem(
-          value: false,
+        PopupMenuItem(
+          value: 0,
           child: ListTile(
             contentPadding: EdgeInsets.zero,
-            leading: Icon(Icons.logout),
-            title: Text('Đăng xuất'),
+            leading: const Icon(Icons.translate),
+            title: Text(tenNgonNguKia),
           ),
         ),
         PopupMenuItem(
-          value: true,
+          value: 1,
+          child: ListTile(
+            contentPadding: EdgeInsets.zero,
+            leading: Icon(Icons.logout),
+            title: Text(tr('Đăng xuất')),
+          ),
+        ),
+        PopupMenuItem(
+          value: 2,
           child: ListTile(
             contentPadding: EdgeInsets.zero,
             iconColor: m.error,
             textColor: m.error,
             leading: const Icon(Icons.delete_forever_outlined),
-            title: const Text('Xóa tài khoản'),
+            title: Text(tr('Xóa tài khoản')),
           ),
         ),
       ];
@@ -215,16 +229,16 @@ class TrangChuyenDi extends StatelessWidget {
   Widget build(BuildContext context) {
     return Scaffold(
       appBar: AppBar(
-        title: const Text('Chuyến đi'),
+        title: Text(tr('Chuyến đi')),
         actions: [
           IconButton(
-            tooltip: 'Yêu thích',
+            tooltip: tr('Yêu thích'),
             onPressed: () =>
                 moTrang(context, const TrangTimKiem(chiYeuThich: true)),
             icon: const Icon(Icons.star_border),
           ),
           IconButton(
-            tooltip: 'Tìm kiếm',
+            tooltip: tr('Tìm kiếm'),
             onPressed: () => moTrang(context, const TrangTimKiem()),
             icon: const Icon(Icons.search),
           ),
@@ -233,7 +247,7 @@ class TrangChuyenDi extends StatelessWidget {
       floatingActionButton: FloatingActionButton.extended(
         onPressed: () => moForm(context),
         icon: const Icon(Icons.add),
-        label: const Text('Thêm chuyến'),
+        label: Text(tr('Thêm chuyến')),
       ),
       body: ListenableBuilder(
         listenable: csdl,
@@ -246,20 +260,20 @@ class TrangChuyenDi extends StatelessWidget {
           // Chuyến đã xong: mới nhất lên đầu.
           nhom[TrangThai.daXong]!.sort((a, b) => b.ngayVe.compareTo(a.ngayVe));
           if (csdl.chuyenDi.isEmpty) {
-            return const Center(
+            return Center(
               child: Padding(
                 padding: EdgeInsets.all(32),
                 child: Text(
-                  'Chưa có chuyến đi nào.\nBấm "Thêm chuyến" để bắt đầu.',
+                  tr('Chưa có chuyến đi nào.\nBấm "Thêm chuyến" để bắt đầu.'),
                   textAlign: TextAlign.center,
                 ),
               ),
             );
           }
-          const tieuDe = {
-            TrangThai.dangDi: 'Đang đi',
-            TrangThai.sapToi: 'Sắp tới',
-            TrangThai.daXong: 'Đã xong',
+          final tieuDe = {
+            TrangThai.dangDi: tr('Đang đi'),
+            TrangThai.sapToi: tr('Sắp tới'),
+            TrangThai.daXong: tr('Đã xong'),
           };
           return ListView(
             padding: const EdgeInsets.fromLTRB(16, 8, 16, 96),
@@ -292,8 +306,8 @@ class TheChuyenDi extends StatelessWidget {
   Future<void> _xoa(BuildContext context) async {
     if (await hoi(
           context,
-          'Xóa chuyến "${c.ten}"? Không hoàn tác được.',
-          dongY: 'Xóa',
+          tr('Xóa chuyến "{}"? Không hoàn tác được.', [c.ten]),
+          dongY: tr('Xóa'),
         ) &&
         context.mounted) {
       await thu(context, () => csdl.xoaChuyen(c));
@@ -361,16 +375,16 @@ class TheChuyenDi extends StatelessWidget {
                     right: 8,
                     top: 8,
                     child: PopupMenuButton<bool>(
-                      tooltip: 'Tùy chọn',
+                      tooltip: tr('Tùy chọn'),
                       style: IconButton.styleFrom(
                         backgroundColor: Colors.black26,
                       ),
                       iconColor: Colors.white,
                       onSelected: (sua) =>
                           sua ? moForm(context, c) : _xoa(context),
-                      itemBuilder: (_) => const [
-                        PopupMenuItem(value: true, child: Text('Sửa')),
-                        PopupMenuItem(value: false, child: Text('Xóa')),
+                      itemBuilder: (_) => [
+                        PopupMenuItem(value: true, child: Text(tr('Sửa'))),
+                        PopupMenuItem(value: false, child: Text(tr('Xóa'))),
                       ],
                     ),
                   ),
@@ -427,7 +441,7 @@ class TheChuyenDi extends StatelessWidget {
                       Flexible(
                         child: Text(
                           '${dinhDangNgay(c.ngayDi)} – ${dinhDangNgay(c.ngayVe)}'
-                          ' · ${c.tongNgay} ngày',
+                          ' · ${dem(c.tongNgay, 'ngày')}',
                           style: chu.bodyMedium?.copyWith(
                             fontWeight: FontWeight.w600,
                           ),
@@ -439,8 +453,16 @@ class TheChuyenDi extends StatelessWidget {
                     spacing: 8,
                     runSpacing: 8,
                     children: [
-                      nhanSo(context, Icons.photo_camera_rounded, '$soAnh ảnh'),
-                      nhanSo(context, Icons.menu_book_rounded, '$soBai bài'),
+                      nhanSo(
+                        context,
+                        Icons.photo_camera_rounded,
+                        dem(soAnh, 'ảnh'),
+                      ),
+                      nhanSo(
+                        context,
+                        Icons.menu_book_rounded,
+                        dem(soBai, 'bài'),
+                      ),
                       if (chi > 0)
                         nhanSo(
                           context,

@@ -6,11 +6,13 @@ import 'package:pinmo/data/tai_khoan.dart';
 import 'package:pinmo/firebase_options.dart';
 import 'package:pinmo/screens/chup_nhanh.dart';
 import 'package:pinmo/screens/dang_nhap.dart';
+import 'package:pinmo/utils/ngon_ngu.dart';
 import 'package:pinmo/utils/tien_ich.dart';
 
 Future<void> main() async {
   WidgetsFlutterBinding.ensureInitialized();
   await Firebase.initializeApp(options: DefaultFirebaseOptions.currentPlatform);
+  await docNgonNgu();
   runApp(
     PinmoApp(
       dichVu: DichVuFirebase(),
@@ -55,8 +57,9 @@ class _PinmoAppState extends State<PinmoApp> {
     return MaterialApp(
       title: 'Pinmo',
       debugShowCheckedModeBanner: false,
-      locale: const Locale('vi'),
-      supportedLocales: const [Locale('vi')],
+      // doiNgonNgu() dựng lại cả cây nên chỉ cần đọc giá trị hiện tại.
+      locale: Locale(ngonNgu.value),
+      supportedLocales: const [Locale('vi'), Locale('en')],
       localizationsDelegates: GlobalMaterialLocalizations.delegates,
       theme: giaoDien(mau),
       home: ListenableBuilder(
@@ -108,7 +111,9 @@ class _DuLieuNguoiDungState extends State<_DuLieuNguoiDung> {
       }
       if (snap.hasError) {
         return Scaffold(
-          body: Center(child: Text('Không mở được dữ liệu: ${snap.error}')),
+          body: Center(
+            child: Text(tr('Không mở được dữ liệu: {}', [snap.error])),
+          ),
         );
       }
       return const ChupNhanh(trangDau: true);

@@ -4,6 +4,7 @@ import 'package:material_ui/material_ui.dart';
 import 'package:pinmo/data/co_so_du_lieu.dart';
 import 'package:pinmo/models/mo_hinh.dart';
 import 'package:pinmo/screens/chi_tiet_chuyen.dart';
+import 'package:pinmo/utils/ngon_ngu.dart';
 import 'package:pinmo/utils/tien_ich.dart';
 
 /// Vuốt để xóa, có hỏi lại trước.
@@ -22,7 +23,7 @@ Widget vuotXoa({
       color: Theme.of(context).colorScheme.errorContainer,
       child: const Icon(Icons.delete_outline),
     ),
-    confirmDismiss: (_) => hoi(context, cauHoi, dongY: 'Xóa'),
+    confirmDismiss: (_) => hoi(context, cauHoi, dongY: tr('Xóa')),
     onDismissed: (_) => thu(context, xoa),
     child: child,
   ),
@@ -45,7 +46,7 @@ class TabLichTrinh extends StatelessWidget {
       context: context,
       builder: (context) => StatefulBuilder(
         builder: (context, dat) => AlertDialog(
-          title: Text(cu == null ? 'Thêm việc' : 'Sửa việc'),
+          title: Text(cu == null ? tr('Thêm việc') : tr('Sửa việc')),
           content: Column(
             mainAxisSize: MainAxisSize.min,
             children: [
@@ -53,16 +54,16 @@ class TabLichTrinh extends StatelessWidget {
                 controller: viec,
                 autofocus: true,
                 textCapitalization: TextCapitalization.sentences,
-                decoration: const InputDecoration(labelText: 'Việc cần làm'),
+                decoration: InputDecoration(labelText: tr('Việc cần làm')),
               ),
               ListTile(
                 contentPadding: EdgeInsets.zero,
                 leading: const Icon(Icons.schedule),
-                title: Text(gio ?? 'Cả ngày'),
+                title: Text(gio ?? tr('Cả ngày')),
                 trailing: gio == null
                     ? null
                     : IconButton(
-                        tooltip: 'Bỏ giờ',
+                        tooltip: tr('Bỏ giờ'),
                         onPressed: () => dat(() => gio = null),
                         icon: const Icon(Icons.close),
                       ),
@@ -85,11 +86,11 @@ class TabLichTrinh extends StatelessWidget {
           actions: [
             TextButton(
               onPressed: () => Navigator.pop(context, false),
-              child: const Text('Hủy'),
+              child: Text(tr('Hủy')),
             ),
             FilledButton(
               onPressed: () => Navigator.pop(context, true),
-              child: const Text('Lưu'),
+              child: Text(tr('Lưu')),
             ),
           ],
         ),
@@ -139,7 +140,7 @@ class TabLichTrinh extends StatelessWidget {
                   TextButton.icon(
                     onPressed: () => _sua(context, ngay),
                     icon: const Icon(Icons.add),
-                    label: const Text('Thêm'),
+                    label: Text(tr('Thêm')),
                   ),
                 ],
               ),
@@ -148,7 +149,7 @@ class TabLichTrinh extends StatelessWidget {
           for (final v in ds.where((v) => v.ngay == ngay))
             vuotXoa(
               key: ValueKey('lt${v.id}'),
-              cauHoi: 'Xóa việc "${v.viec}"?',
+              cauHoi: tr('Xóa việc "{}"?', [v.viec]),
               xoa: () => csdl.xoaDong('lich_trinh', v.id!),
               child: CheckboxListTile(
                 controlAffinity: ListTileControlAffinity.leading,
@@ -159,9 +160,9 @@ class TabLichTrinh extends StatelessWidget {
                       ? const TextStyle(decoration: TextDecoration.lineThrough)
                       : null,
                 ),
-                subtitle: Text(v.gio ?? 'Cả ngày'),
+                subtitle: Text(v.gio ?? tr('Cả ngày')),
                 secondary: IconButton(
-                  tooltip: 'Sửa việc',
+                  tooltip: tr('Sửa việc'),
                   onPressed: () => _sua(context, v.ngay, v),
                   icon: const Icon(Icons.edit_outlined),
                 ),
@@ -193,7 +194,7 @@ class TabHanhLy extends StatelessWidget {
       context: context,
       builder: (context) => StatefulBuilder(
         builder: (context, dat) => AlertDialog(
-          title: const Text('Thêm đồ'),
+          title: Text(tr('Thêm đồ')),
           content: Column(
             mainAxisSize: MainAxisSize.min,
             crossAxisAlignment: CrossAxisAlignment.start,
@@ -202,7 +203,7 @@ class TabHanhLy extends StatelessWidget {
                 controller: ten,
                 autofocus: true,
                 textCapitalization: TextCapitalization.sentences,
-                decoration: const InputDecoration(labelText: 'Tên đồ'),
+                decoration: InputDecoration(labelText: tr('Tên đồ')),
               ),
               const SizedBox(height: 12),
               Wrap(
@@ -211,7 +212,7 @@ class TabHanhLy extends StatelessWidget {
                 children: [
                   for (final n in nhomHanhLy)
                     ChoiceChip(
-                      label: Text(n),
+                      label: Text(tr(n)),
                       selected: nhom == n,
                       onSelected: (_) => dat(() => nhom = n),
                     ),
@@ -222,11 +223,11 @@ class TabHanhLy extends StatelessWidget {
           actions: [
             TextButton(
               onPressed: () => Navigator.pop(context, false),
-              child: const Text('Hủy'),
+              child: Text(tr('Hủy')),
             ),
             FilledButton(
               onPressed: () => Navigator.pop(context, true),
-              child: const Text('Thêm'),
+              child: Text(tr('Thêm')),
             ),
           ],
         ),
@@ -255,7 +256,7 @@ class TabHanhLy extends StatelessWidget {
             mainAxisSize: MainAxisSize.min,
             spacing: 12,
             children: [
-              const Text('Chưa có đồ nào.', textAlign: TextAlign.center),
+              Text(tr('Chưa có đồ nào.'), textAlign: TextAlign.center),
               FilledButton.icon(
                 onPressed: () => thu(
                   context,
@@ -267,7 +268,7 @@ class TabHanhLy extends StatelessWidget {
                   ]),
                 ),
                 icon: const Icon(Icons.auto_awesome),
-                label: const Text('Dùng danh sách gợi ý'),
+                label: Text(tr('Dùng danh sách gợi ý')),
               ),
             ],
           ),
@@ -284,26 +285,26 @@ class TabHanhLy extends StatelessWidget {
             crossAxisAlignment: CrossAxisAlignment.start,
             spacing: 6,
             children: [
-              Text('Đã soạn $daSoan/${ds.length}'),
+              Text(tr('Đã soạn {}/{}', [daSoan, ds.length])),
               LinearProgressIndicator(
                 value: daSoan / ds.length,
-                semanticsLabel: 'Tiến độ soạn đồ',
+                semanticsLabel: tr('Tiến độ soạn đồ'),
               ),
             ],
           ),
         ),
         for (final n in nhomHanhLy)
           if (ds.any((h) => h.nhom == n)) ...[
-            tieuDeMuc(context, n),
+            tieuDeMuc(context, tr(n)),
             for (final h in ds.where((h) => h.nhom == n))
               vuotXoa(
                 key: ValueKey('hl${h.id}'),
-                cauHoi: 'Xóa "${h.ten}" khỏi danh sách?',
+                cauHoi: tr('Xóa "{}" khỏi danh sách?', [tr(h.ten)]),
                 xoa: () => csdl.xoaDong('hanh_ly', h.id!),
                 child: CheckboxListTile(
                   controlAffinity: ListTileControlAffinity.leading,
                   value: h.daSoan,
-                  title: Text(h.ten),
+                  title: Text(tr(h.ten)),
                   onChanged: (x) => thu(
                     context,
                     () => csdl.luuDong(
@@ -336,7 +337,7 @@ class TabChiTieu extends StatelessWidget {
     final ok = await showDialog<bool>(
       context: context,
       builder: (context) => AlertDialog(
-        title: const Text('Ngân sách chuyến đi'),
+        title: Text(tr('Ngân sách chuyến đi')),
         content: Form(
           key: form,
           child: TextFormField(
@@ -344,9 +345,9 @@ class TabChiTieu extends StatelessWidget {
             autofocus: true,
             keyboardType: TextInputType.number,
             inputFormatters: [NhapTien()],
-            decoration: const InputDecoration(
+            decoration: InputDecoration(
               suffixText: 'đ',
-              helperText: 'Để trống để bỏ ngân sách',
+              helperText: tr('Để trống để bỏ ngân sách'),
             ),
             validator: kiemTien,
           ),
@@ -354,13 +355,13 @@ class TabChiTieu extends StatelessWidget {
         actions: [
           TextButton(
             onPressed: () => Navigator.pop(context, false),
-            child: const Text('Hủy'),
+            child: Text(tr('Hủy')),
           ),
           FilledButton(
             onPressed: () {
               if (form.currentState!.validate()) Navigator.pop(context, true);
             },
-            child: const Text('Lưu'),
+            child: Text(tr('Lưu')),
           ),
         ],
       ),
@@ -399,7 +400,7 @@ class TabChiTieu extends StatelessWidget {
                       child: Column(
                         crossAxisAlignment: CrossAxisAlignment.start,
                         children: [
-                          const Text('Đã chi'),
+                          Text(tr('Đã chi')),
                           Text(dinhDangTien(tong), style: chu.headlineSmall),
                         ],
                       ),
@@ -408,7 +409,7 @@ class TabChiTieu extends StatelessWidget {
                       onPressed: () => _datNganSach(context),
                       icon: const Icon(Icons.account_balance_wallet_outlined),
                       label: Text(
-                        ns == null ? 'Đặt ngân sách' : dinhDangTien(ns),
+                        ns == null ? tr('Đặt ngân sách') : dinhDangTien(ns),
                       ),
                     ),
                   ],
@@ -417,13 +418,15 @@ class TabChiTieu extends StatelessWidget {
                   LinearProgressIndicator(
                     value: min(1, tong / ns),
                     color: tong > ns ? mau.error : null,
-                    semanticsLabel: 'Đã dùng ngân sách',
+                    semanticsLabel: tr('Đã dùng ngân sách'),
                   ),
                   Text(
                     tong > ns
-                        ? 'Vượt ngân sách ${dinhDangTien(tong - ns)}'
-                        : 'Còn lại ${dinhDangTien(ns - tong)} '
-                              '(${(tong * 100 / ns).round()}% đã dùng)',
+                        ? tr('Vượt ngân sách {}', [dinhDangTien(tong - ns)])
+                        : tr('Còn lại {} ({}% đã dùng)', [
+                            dinhDangTien(ns - tong),
+                            (tong * 100 / ns).round(),
+                          ]),
                     style: TextStyle(color: tong > ns ? mau.error : null),
                   ),
                 ],
@@ -452,7 +455,7 @@ class TabChiTieu extends StatelessWidget {
                                   ),
                                   Expanded(
                                     child: Text(
-                                      '${danhMucChi[d]!.$1} $d',
+                                      '${danhMucChi[d]!.$1} ${tr(d)}',
                                       overflow: TextOverflow.ellipsis,
                                     ),
                                   ),
@@ -470,10 +473,10 @@ class TabChiTieu extends StatelessWidget {
           ),
         ),
         if (ds.isEmpty)
-          const Padding(
+          Padding(
             padding: EdgeInsets.all(32),
             child: Text(
-              'Chưa có khoản chi nào.\nBấm + rồi chọn "Thêm chi tiêu".',
+              tr('Chưa có khoản chi nào.\nBấm + rồi chọn "Thêm chi tiêu".'),
               textAlign: TextAlign.center,
             ),
           ),
@@ -495,7 +498,7 @@ class TabChiTieu extends StatelessWidget {
           for (final x in muc)
             vuotXoa(
               key: ValueKey('ct${x.id}'),
-              cauHoi: 'Xóa khoản ${dinhDangTien(x.soTien)}?',
+              cauHoi: tr('Xóa khoản {}?', [dinhDangTien(x.soTien)]),
               xoa: () => csdl.xoaDong('chi_tieu', x.id!),
               child: ListTile(
                 leading: CircleAvatar(
@@ -504,8 +507,8 @@ class TabChiTieu extends StatelessWidget {
                   ).withValues(alpha: 0.25),
                   child: Text(danhMucChi[x.danhMuc]?.$1 ?? '📦'),
                 ),
-                title: Text(x.ghiChu.isEmpty ? x.danhMuc : x.ghiChu),
-                subtitle: x.ghiChu.isEmpty ? null : Text(x.danhMuc),
+                title: Text(x.ghiChu.isEmpty ? tr(x.danhMuc) : x.ghiChu),
+                subtitle: x.ghiChu.isEmpty ? null : Text(tr(x.danhMuc)),
                 trailing: Text(dinhDangTien(x.soTien)),
                 onTap: () => sua(context, c, x),
               ),
@@ -526,11 +529,15 @@ class BieuDoTron extends StatelessWidget {
   Widget build(BuildContext context) {
     final tong = theoMuc.values.fold(0, (s, v) => s + v);
     final giua = nganSach == null
-        ? '${theoMuc.length}\ndanh mục'
-        : '${(tong * 100 / nganSach!).round()}%\nngân sách';
+        ? tr('{}\ndanh mục', [theoMuc.length])
+        : tr('{}%\nngân sách', [(tong * 100 / nganSach!).round()]);
     return Semantics(
-      label:
-          'Biểu đồ chi tiêu: ${[for (final e in theoMuc.entries) '${e.key} ${(e.value * 100 / tong).round()}%'].join(', ')}',
+      label: tr('Biểu đồ chi tiêu: {}', [
+        [
+          for (final e in theoMuc.entries)
+            '${tr(e.key)} ${(e.value * 100 / tong).round()}%',
+        ].join(', '),
+      ]),
       child: CustomPaint(
         painter: _VeTron([
           for (final e in theoMuc.entries)
@@ -638,7 +645,7 @@ class _FormChiTieuState extends State<FormChiTieu> {
   @override
   Widget build(BuildContext context) => Scaffold(
     appBar: AppBar(
-      title: Text(widget.cu == null ? 'Thêm chi tiêu' : 'Sửa chi tiêu'),
+      title: Text(widget.cu == null ? tr('Thêm chi tiêu') : tr('Sửa chi tiêu')),
     ),
     body: Form(
       key: _form,
@@ -651,11 +658,12 @@ class _FormChiTieuState extends State<FormChiTieu> {
             keyboardType: TextInputType.number,
             inputFormatters: [NhapTien()],
             style: Theme.of(context).textTheme.headlineSmall,
-            decoration: const InputDecoration(
-              labelText: 'Số tiền',
+            decoration: InputDecoration(
+              labelText: tr('Số tiền'),
               suffixText: 'đ',
             ),
-            validator: (v) => (v ?? '').isEmpty ? 'Nhập số tiền' : kiemTien(v),
+            validator: (v) =>
+                (v ?? '').isEmpty ? tr('Nhập số tiền') : kiemTien(v),
           ),
           const SizedBox(height: 16),
           Wrap(
@@ -664,7 +672,7 @@ class _FormChiTieuState extends State<FormChiTieu> {
             children: [
               for (final MapEntry(key: d, value: (e, _)) in danhMucChi.entries)
                 ChoiceChip(
-                  label: Text('$e $d'),
+                  label: Text('$e ${tr(d)}'),
                   selected: _danhMuc == d,
                   onSelected: (_) => setState(() => _danhMuc = d),
                 ),
@@ -674,8 +682,8 @@ class _FormChiTieuState extends State<FormChiTieu> {
           TextFormField(
             controller: _ghiChu,
             textCapitalization: TextCapitalization.sentences,
-            decoration: const InputDecoration(
-              labelText: 'Ghi chú (không bắt buộc)',
+            decoration: InputDecoration(
+              labelText: tr('Ghi chú (không bắt buộc)'),
             ),
           ),
           ListTile(
@@ -703,7 +711,7 @@ class _FormChiTieuState extends State<FormChiTieu> {
               minimumSize: const Size.fromHeight(52),
             ),
             onPressed: _dangLuu ? null : _luu,
-            child: const Text('Lưu'),
+            child: Text(tr('Lưu')),
           ),
         ],
       ),

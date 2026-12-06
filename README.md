@@ -22,7 +22,7 @@ Pinmo là app Android viết bằng Flutter để lưu lại chuyến đi. Mở 
 | 8 | Nhật ký | Viết, sửa, xóa nhật ký theo ngày (viết mới hoặc viết từ một ảnh) |
 | 9 | Nhật ký | Đính kèm tối đa 10 ảnh, xem toàn màn hình, vuốt và phóng to |
 | 10 | Nhật ký | Chọn tâm trạng và thời tiết |
-| 11 | Nhật ký | Bấm vào địa điểm để mở Google Maps |
+| 11 | Cài đặt | Đổi ngôn ngữ giao diện Tiếng Việt / English, app nhớ lựa chọn |
 | 12 | Kỷ niệm | Dòng thời gian gộp ảnh và nhật ký theo từng ngày |
 | 13 | Tài khoản | Đồng bộ dữ liệu chuyến đi lên Cloud Firestore, đăng nhập máy khác vẫn còn |
 | 14 | Kế hoạch | Lịch trình từng ngày, có giờ, đánh dấu việc đã xong |
@@ -40,7 +40,8 @@ Pinmo là app Android viết bằng Flutter để lưu lại chuyến đi. Mở 
 - **Firebase Authentication**: đăng nhập bằng email/mật khẩu và Google
 - **Cloud Firestore**: sao lưu phần chữ của từng chuyến tại `users/{uid}/chuyen/{mã chuyến}`
 - **camera**, **image_picker**: chụp ảnh, chọn ảnh từ thư viện
-- **share_plus**, **url_launcher**: chia sẻ ảnh và bài viết, mở Google Maps
+- **share_plus**: chia sẻ ảnh và bài viết
+- **shared_preferences**: nhớ ngôn ngữ đã chọn
 - Biểu đồ tròn vẽ bằng `CustomPainter`, không dùng thư viện ngoài
 
 ## Cấu trúc thư mục
@@ -66,6 +67,7 @@ lib/
     tim_kiem.dart           Tìm kiếm và lọc yêu thích
   utils/
     tien_ich.dart           Giao diện chung (theme, nút, ô nhập tiền) và các hàm dùng chung
+    ngon_ngu.dart           Đổi ngôn ngữ: hàm tr() và từ điển tiếng Anh
     chia_se.dart            Yêu thích, cắt ảnh vuông, chia sẻ
 test/widget_test.dart       Test cơ sở dữ liệu và giao diện
 play/                       Hồ sơ đăng CH Play (hướng dẫn, chính sách bảo mật, ảnh bìa)

@@ -8,6 +8,7 @@ import 'package:pinmo/screens/ke_hoach.dart';
 import 'package:pinmo/screens/nhat_ky.dart';
 import 'package:pinmo/screens/trang_chuyen_di.dart';
 import 'package:pinmo/utils/chia_se.dart';
+import 'package:pinmo/utils/ngon_ngu.dart';
 import 'package:pinmo/utils/tien_ich.dart';
 
 Future<void> moTrang(BuildContext context, Widget trang) =>
@@ -42,7 +43,7 @@ class AnhVuong extends StatelessWidget {
 String tieuDeNgay(ChuyenDi c, DateTime ngay) {
   final thu = soNgay(c.ngayDi, ngay) + 1;
   return thu >= 1 && thu <= c.tongNgay
-      ? 'Ngày $thu · ${dinhDangNgay(ngay)}'
+      ? tr('Ngày {} · {}', [thu, dinhDangNgay(ngay)])
       : dinhDangNgay(ngay);
 }
 
@@ -102,22 +103,22 @@ class _TrangChiTietState extends State<TrangChiTiet> {
             children: [
               dong(
                 Icons.photo_camera_rounded,
-                'Chụp nhanh',
+                tr('Chụp nhanh'),
                 () => moTrang(this.context, ChupNhanh(chuyenId: c.id)),
               ),
               dong(
                 Icons.edit_note_rounded,
-                'Viết nhật ký',
+                tr('Viết nhật ký'),
                 () => moTrang(this.context, FormNhatKy(chuyenId: c.id!)),
               ),
               dong(
                 Icons.luggage_rounded,
-                'Thêm đồ',
+                tr('Thêm đồ'),
                 () => TabHanhLy.them(this.context, c.id!),
               ),
               dong(
                 Icons.payments_rounded,
-                'Thêm chi tiêu',
+                tr('Thêm chi tiêu'),
                 () => TabChiTieu.sua(this.context, c),
               ),
             ],
@@ -148,7 +149,7 @@ class _TrangChiTietState extends State<TrangChiTiet> {
     0 => Column(
       crossAxisAlignment: CrossAxisAlignment.stretch,
       children: [
-        _chon(const ['Tất cả', 'Ảnh', 'Nhật ký'], _loc, (i) => _loc = i),
+        _chon([tr('Tất cả'), tr('Ảnh'), tr('Nhật ký')], _loc, (i) => _loc = i),
         Expanded(
           child: switch (_loc) {
             1 => _TabAnh(c),
@@ -161,7 +162,7 @@ class _TrangChiTietState extends State<TrangChiTiet> {
     1 => Column(
       crossAxisAlignment: CrossAxisAlignment.stretch,
       children: [
-        _chon(const ['Lịch trình', 'Hành lý'], _ke, (i) => _ke = i),
+        _chon([tr('Lịch trình'), tr('Hành lý')], _ke, (i) => _ke = i),
         Expanded(child: _ke == 0 ? TabLichTrinh(c) : TabHanhLy(c)),
       ],
     ),
@@ -188,7 +189,7 @@ class _TrangChiTietState extends State<TrangChiTiet> {
                 foregroundColor: Colors.white,
                 actions: [
                   IconButton(
-                    tooltip: 'Sửa chuyến',
+                    tooltip: tr('Sửa chuyến'),
                     onPressed: () => moForm(context, c),
                     icon: const Icon(Icons.edit_outlined),
                   ),
@@ -207,27 +208,27 @@ class _TrangChiTietState extends State<TrangChiTiet> {
           ),
         ),
         floatingActionButton: FloatingActionButton(
-          tooltip: 'Thêm',
+          tooltip: tr('Thêm'),
           onPressed: () => _them(c),
           child: const Icon(Icons.add_rounded),
         ),
         bottomNavigationBar: NavigationBar(
           selectedIndex: _muc,
           onDestinationSelected: (i) => setState(() => _muc = i),
-          destinations: const [
+          destinations: [
             NavigationDestination(
               icon: Icon(Icons.photo_library_outlined),
               selectedIcon: Icon(Icons.photo_library_rounded),
-              label: 'Kỷ niệm',
+              label: tr('Kỷ niệm'),
             ),
             NavigationDestination(
               icon: Icon(Icons.checklist_rounded),
-              label: 'Kế hoạch',
+              label: tr('Kế hoạch'),
             ),
             NavigationDestination(
               icon: Icon(Icons.account_balance_wallet_outlined),
               selectedIcon: Icon(Icons.account_balance_wallet_rounded),
-              label: 'Chi tiêu',
+              label: tr('Chi tiêu'),
             ),
           ],
         ),
@@ -308,9 +309,13 @@ class _BiaChiTiet extends StatelessWidget {
                         nhanSo(
                           context,
                           Icons.photo_camera_rounded,
-                          '$soAnh ảnh',
+                          dem(soAnh, 'ảnh'),
                         ),
-                        nhanSo(context, Icons.menu_book_rounded, '$soBai bài'),
+                        nhanSo(
+                          context,
+                          Icons.menu_book_rounded,
+                          dem(soBai, 'bài'),
+                        ),
                         if (chi > 0)
                           nhanSo(
                             context,
@@ -356,7 +361,7 @@ class _TabAnh extends StatelessWidget {
   Widget build(BuildContext context) {
     final ds = csdl.khoanhKhacCua(c.id!);
     if (ds.isEmpty) {
-      return trongRong('Chưa có ảnh nào.\nBấm + rồi chọn "Chụp nhanh".');
+      return trongRong(tr('Chưa có ảnh nào.\nBấm + rồi chọn "Chụp nhanh".'));
     }
     return CustomScrollView(
       slivers: [
@@ -388,7 +393,9 @@ class _OAnh extends StatelessWidget {
   @override
   Widget build(BuildContext context) => Semantics(
     button: true,
-    label: k.ghiChu.isEmpty ? 'Ảnh lúc ${dinhDangGio(k.thoiGian)}' : k.ghiChu,
+    label: k.ghiChu.isEmpty
+        ? tr('Ảnh lúc {}', [dinhDangGio(k.thoiGian)])
+        : k.ghiChu,
     child: GestureDetector(
       onTap: () => moTrang(context, XemKhoanhKhac(k.id!)),
       child: Stack(
@@ -439,7 +446,11 @@ class XemKhoanhKhac extends StatelessWidget {
   const XemKhoanhKhac(this.id, {super.key});
 
   Future<void> _xoa(BuildContext context, KhoanhKhac k) async {
-    if (await hoi(context, 'Xóa ảnh này? Không hoàn tác được.', dongY: 'Xóa') &&
+    if (await hoi(
+          context,
+          tr('Xóa ảnh này? Không hoàn tác được.'),
+          dongY: tr('Xóa'),
+        ) &&
         context.mounted &&
         await thu(context, () => csdl.xoaKhoanhKhac(k)) &&
         context.mounted) {
@@ -460,12 +471,12 @@ class XemKhoanhKhac extends StatelessWidget {
           actions: [
             NutYeuThich('khoanh_khac', k.id!, k.yeuThich),
             IconButton(
-              tooltip: 'Chia sẻ',
+              tooltip: tr('Chia sẻ'),
               onPressed: () => chiaSeKhoanhKhac(context, k),
               icon: const Icon(Icons.share_outlined),
             ),
             IconButton(
-              tooltip: 'Xóa ảnh',
+              tooltip: tr('Xóa ảnh'),
               onPressed: () => _xoa(context, k),
               icon: const Icon(Icons.delete_outline),
             ),
@@ -494,13 +505,13 @@ class XemKhoanhKhac extends StatelessWidget {
                 onPressed: () =>
                     moTrang(context, FormNhatKy(chuyenId: k.chuyenId, tu: k)),
                 icon: const Icon(Icons.edit_note),
-                label: const Text('Viết nhật ký'),
+                label: Text(tr('Viết nhật ký')),
               )
             else
               OutlinedButton.icon(
                 onPressed: () => moTrang(context, XemNhatKy(nk.id!)),
                 icon: const Icon(Icons.menu_book),
-                label: const Text('Đã viết nhật ký · Xem'),
+                label: Text(tr('Đã viết nhật ký · Xem')),
               ),
           ],
         ),

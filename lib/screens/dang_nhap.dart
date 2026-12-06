@@ -1,6 +1,7 @@
 import 'package:flutter/services.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:pinmo/data/tai_khoan.dart';
+import 'package:pinmo/utils/ngon_ngu.dart';
 import 'package:pinmo/utils/tien_ich.dart';
 
 class DangNhap extends StatefulWidget {
@@ -49,8 +50,9 @@ class _DangNhapState extends State<DangNhap> {
           if (!mounted) return;
           baoLoi(
             context,
-            'Đã gửi email đặt lại mật khẩu tới ${_email.text.trim()}. '
-            'Xem cả thư mục Spam.',
+            tr('Đã gửi email đặt lại mật khẩu tới {}. Xem cả thư mục Spam.', [
+              _email.text.trim(),
+            ]),
           );
           _doi(_CheDo.dangNhap);
       }
@@ -79,11 +81,22 @@ class _DangNhapState extends State<DangNhap> {
   Widget _trang(BuildContext context) {
     final chu = Theme.of(context).textTheme;
     final ten = switch (_cheDo) {
-      _CheDo.dangNhap => 'Đăng nhập',
-      _CheDo.dangKy => 'Đăng ký',
-      _CheDo.quen => 'Quên mật khẩu',
+      _CheDo.dangNhap => tr('Đăng nhập'),
+      _CheDo.dangKy => tr('Đăng ký'),
+      _CheDo.quen => tr('Quên mật khẩu'),
     };
     return Scaffold(
+      appBar: AppBar(
+        backgroundColor: Colors.transparent,
+        actions: [
+          TextButton.icon(
+            onPressed: doiNgonNguKia,
+            icon: const Icon(Icons.translate),
+            label: Text(tenNgonNguKia),
+          ),
+          const SizedBox(width: 8),
+        ],
+      ),
       body: SafeArea(
         child: Center(
           child: SingleChildScrollView(
@@ -117,9 +130,10 @@ class _DangNhapState extends State<DangNhap> {
                   ),
                   const SizedBox(height: 8),
                   if (_cheDo == _CheDo.quen)
-                    const Text(
-                      'Nhập email đã đăng ký, Pinmo sẽ gửi đường dẫn '
-                      'để bạn đặt mật khẩu mới.',
+                    Text(
+                      tr(
+                        'Nhập email đã đăng ký, Pinmo sẽ gửi đường dẫn để bạn đặt mật khẩu mới.',
+                      ),
                       textAlign: TextAlign.center,
                     ),
                   TextFormField(
@@ -135,17 +149,19 @@ class _DangNhapState extends State<DangNhap> {
                         RegExp(r'^[^@\s]+@[^@\s]+\.[^@\s]+$')
                             .hasMatch((v ?? '').trim())
                         ? null
-                        : 'Email không hợp lệ',
+                        : tr('Email không hợp lệ'),
                   ),
                   if (_cheDo != _CheDo.quen)
                     TextFormField(
                       controller: _matKhau,
                       obscureText: _an,
                       decoration: InputDecoration(
-                        labelText: 'Mật khẩu',
+                        labelText: tr('Mật khẩu'),
                         prefixIcon: const Icon(Icons.lock_outline),
                         suffixIcon: IconButton(
-                          tooltip: _an ? 'Hiện mật khẩu' : 'Ẩn mật khẩu',
+                          tooltip: _an
+                              ? tr('Hiện mật khẩu')
+                              : tr('Ẩn mật khẩu'),
                           onPressed: () => setState(() => _an = !_an),
                           icon: Icon(
                             _an ? Icons.visibility : Icons.visibility_off,
@@ -153,25 +169,25 @@ class _DangNhapState extends State<DangNhap> {
                         ),
                       ),
                       validator: (v) =>
-                          (v ?? '').length >= 6 ? null : 'Ít nhất 6 ký tự',
+                          (v ?? '').length >= 6 ? null : tr('Ít nhất 6 ký tự'),
                     ),
                   if (_cheDo == _CheDo.dangKy)
                     TextFormField(
                       controller: _nhapLai,
                       obscureText: _an,
-                      decoration: const InputDecoration(
-                        labelText: 'Nhập lại mật khẩu',
+                      decoration: InputDecoration(
+                        labelText: tr('Nhập lại mật khẩu'),
                         prefixIcon: Icon(Icons.lock_outline),
                       ),
                       validator: (v) =>
-                          v == _matKhau.text ? null : 'Mật khẩu không khớp',
+                          v == _matKhau.text ? null : tr('Mật khẩu không khớp'),
                     ),
                   if (_cheDo == _CheDo.dangNhap)
                     Align(
                       alignment: Alignment.centerRight,
                       child: TextButton(
                         onPressed: _dangLam ? null : () => _doi(_CheDo.quen),
-                        child: const Text('Quên mật khẩu?'),
+                        child: Text(tr('Quên mật khẩu?')),
                       ),
                     ),
                   FilledButton(
@@ -182,17 +198,17 @@ class _DangNhapState extends State<DangNhap> {
                             child: CircularProgressIndicator(strokeWidth: 3),
                           )
                         : Text(switch (_cheDo) {
-                            _CheDo.dangNhap => 'Đăng nhập',
-                            _CheDo.dangKy => 'Tạo tài khoản',
-                            _CheDo.quen => 'Gửi email đặt lại',
+                            _CheDo.dangNhap => tr('Đăng nhập'),
+                            _CheDo.dangKy => tr('Tạo tài khoản'),
+                            _CheDo.quen => tr('Gửi email đặt lại'),
                           }),
                   ),
                   if (_cheDo != _CheDo.quen) ...[
-                    const Row(
+                    Row(
                       spacing: 12,
                       children: [
                         Expanded(child: Divider()),
-                        Text('hoặc'),
+                        Text(tr('hoặc')),
                         Expanded(child: Divider()),
                       ],
                     ),
@@ -208,7 +224,7 @@ class _DangNhapState extends State<DangNhap> {
                           color: xanhNhat,
                         ),
                       ),
-                      label: const Text('Tiếp tục với Google'),
+                      label: Text(tr('Tiếp tục với Google')),
                     ),
                   ],
                   TextButton(
@@ -220,9 +236,9 @@ class _DangNhapState extends State<DangNhap> {
                                 : _CheDo.dangNhap,
                           ),
                     child: Text(switch (_cheDo) {
-                      _CheDo.dangNhap => 'Chưa có tài khoản? Đăng ký',
-                      _CheDo.dangKy => 'Đã có tài khoản? Đăng nhập',
-                      _CheDo.quen => 'Quay lại đăng nhập',
+                      _CheDo.dangNhap => tr('Chưa có tài khoản? Đăng ký'),
+                      _CheDo.dangKy => tr('Đã có tài khoản? Đăng nhập'),
+                      _CheDo.quen => tr('Quay lại đăng nhập'),
                     }),
                   ),
                 ],

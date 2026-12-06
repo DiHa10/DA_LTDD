@@ -3,6 +3,7 @@ import 'dart:async';
 import 'package:firebase_auth/firebase_auth.dart';
 import 'package:flutter/foundation.dart';
 import 'package:google_sign_in/google_sign_in.dart';
+import 'package:pinmo/utils/ngon_ngu.dart';
 import 'package:pinmo/utils/tien_ich.dart';
 
 late TaiKhoan taiKhoan;
@@ -57,23 +58,25 @@ class TaiKhoan extends ChangeNotifier {
 }
 
 /// Lỗi Firebase sang câu tiếng Việt cho người dùng.
-LoiNguoiDung loiTaiKhoan(FirebaseAuthException e) =>
-    LoiNguoiDung(switch (e.code) {
-      'invalid-credential' ||
-      'wrong-password' ||
-      'user-not-found' => 'Sai email hoặc mật khẩu',
-      'email-already-in-use' => 'Email này đã có tài khoản, hãy đăng nhập',
-      'invalid-email' => 'Email không hợp lệ',
-      'weak-password' => 'Mật khẩu quá yếu, cần ít nhất 6 ký tự',
-      'network-request-failed' => 'Không có mạng, thử lại sau',
-      'too-many-requests' => 'Thử sai quá nhiều lần, đợi một lát rồi thử lại',
-      'user-disabled' => 'Tài khoản đã bị khóa',
-      'requires-recent-login' => 'Cần đăng nhập lại để làm việc này',
-      'user-mismatch' => 'Tài khoản xác nhận không khớp',
-      'operation-not-allowed' =>
-        'Cách đăng nhập này chưa được bật trên máy chủ Pinmo',
-      _ => 'Lỗi tài khoản (${e.code})',
-    });
+LoiNguoiDung loiTaiKhoan(FirebaseAuthException e) => LoiNguoiDung(
+  switch (e.code) {
+    'invalid-credential' ||
+    'wrong-password' ||
+    'user-not-found' => tr('Sai email hoặc mật khẩu'),
+    'email-already-in-use' => tr('Email này đã có tài khoản, hãy đăng nhập'),
+    'invalid-email' => tr('Email không hợp lệ'),
+    'weak-password' => tr('Mật khẩu quá yếu, cần ít nhất 6 ký tự'),
+    'network-request-failed' => tr('Không có mạng, thử lại sau'),
+    'too-many-requests' => tr('Thử sai quá nhiều lần, đợi một lát rồi thử lại'),
+    'user-disabled' => tr('Tài khoản đã bị khóa'),
+    'requires-recent-login' => tr('Cần đăng nhập lại để làm việc này'),
+    'user-mismatch' => tr('Tài khoản xác nhận không khớp'),
+    'operation-not-allowed' => tr(
+      'Cách đăng nhập này chưa được bật trên máy chủ Pinmo',
+    ),
+    _ => tr('Lỗi tài khoản ({})', [e.code]),
+  },
+);
 
 class DichVuFirebase implements DichVuTaiKhoan {
   /// OAuth client loại web trong android/app/google-services.json.
@@ -130,8 +133,8 @@ class DichVuFirebase implements DichVuTaiKhoan {
     } on GoogleSignInException catch (e) {
       throw LoiNguoiDung(
         e.code == GoogleSignInExceptionCode.canceled
-            ? 'Đã hủy đăng nhập Google'
-            : 'Không đăng nhập Google được (${e.code.name})',
+            ? tr('Đã hủy đăng nhập Google')
+            : tr('Không đăng nhập Google được ({})', [e.code.name]),
       );
     }
   }

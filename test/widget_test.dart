@@ -11,6 +11,7 @@ import 'package:pinmo/main.dart';
 import 'package:pinmo/models/mo_hinh.dart';
 import 'package:pinmo/screens/ke_hoach.dart';
 import 'package:pinmo/utils/chia_se.dart';
+import 'package:pinmo/utils/ngon_ngu.dart';
 import 'package:pinmo/utils/tien_ich.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 import 'package:sqflite_common_ffi/sqflite_ffi.dart';
@@ -37,6 +38,28 @@ void main() {
     });
   });
   tearDown(() => tam.deleteSync(recursive: true));
+
+  testWidgets('đổi ngôn ngữ dịch chữ và dựng lại màn hình đang mở', (t) async {
+    SharedPreferences.setMockInitialValues({});
+    await t.pumpWidget(
+      MaterialApp(home: Builder(builder: (_) => Text(tr('Lưu')))),
+    );
+    expect(find.text('Lưu'), findsOneWidget);
+    expect(dem(3, 'ảnh'), '3 ảnh');
+
+    await t.runAsync(() => doiNgonNgu('en'));
+    await t.pump();
+    expect(find.text('Save'), findsOneWidget);
+    expect(tr('Còn {} ngày', [5]), '5 days to go');
+    expect(tr('Ăn uống'), 'Food & drink');
+    expect(dem(1, 'ảnh'), '1 photo');
+    expect(dem(3, 'bài'), '3 entries');
+    expect((await SharedPreferences.getInstance()).getString('ngon_ngu'), 'en');
+
+    await t.runAsync(() => doiNgonNgu('vi'));
+    await t.pump();
+    expect(find.text('Lưu'), findsOneWidget);
+  });
 
   test('ô nhập tiền tự thêm dấu chấm ngăn nghìn', () {
     TextEditingValue go(String chu, [int? conTro]) =>

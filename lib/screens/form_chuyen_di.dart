@@ -4,6 +4,7 @@ import 'package:image_picker/image_picker.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:pinmo/data/co_so_du_lieu.dart';
 import 'package:pinmo/models/mo_hinh.dart';
+import 'package:pinmo/utils/ngon_ngu.dart';
 import 'package:pinmo/utils/tien_ich.dart';
 
 /// Thêm chuyến đi khi [cu] là null, ngược lại là sửa.
@@ -48,7 +49,7 @@ class _FormChuyenDiState extends State<FormChuyenDi> {
       firstDate: DateTime(hom.year - 10),
       lastDate: DateTime(hom.year + 10),
       initialDateRange: _ngay,
-      helpText: 'Chọn ngày đi và ngày về',
+      helpText: tr('Chọn ngày đi và ngày về'),
     );
     if (kq != null) {
       setState(() {
@@ -104,10 +105,12 @@ class _FormChuyenDiState extends State<FormChuyenDi> {
     final anh =
         _anhMoi ?? (_anhBia == null ? null : csdl.duongDanAnh(_anhBia!));
     String? batBuoc(String? v) =>
-        (v ?? '').trim().isEmpty ? 'Không được để trống' : null;
+        (v ?? '').trim().isEmpty ? tr('Không được để trống') : null;
     return Scaffold(
       appBar: AppBar(
-        title: Text(widget.cu == null ? 'Thêm chuyến đi' : 'Sửa chuyến đi'),
+        title: Text(
+          widget.cu == null ? tr('Thêm chuyến đi') : tr('Sửa chuyến đi'),
+        ),
       ),
       body: Form(
         key: _form,
@@ -131,11 +134,11 @@ class _FormChuyenDiState extends State<FormChuyenDi> {
                 ),
                 child: anh != null
                     ? null
-                    : const Column(
+                    : Column(
                         mainAxisAlignment: MainAxisAlignment.center,
                         children: [
                           Icon(Icons.add_photo_alternate_outlined, size: 40),
-                          Text('Chọn ảnh bìa'),
+                          Text(tr('Chọn ảnh bìa')),
                         ],
                       ),
               ),
@@ -146,16 +149,16 @@ class _FormChuyenDiState extends State<FormChuyenDi> {
                 child: TextButton.icon(
                   onPressed: _boAnh,
                   icon: const Icon(Icons.delete_outline),
-                  label: const Text('Bỏ ảnh bìa'),
+                  label: Text(tr('Bỏ ảnh bìa')),
                 ),
               ),
             const SizedBox(height: 16),
             TextFormField(
               controller: _ten,
               textCapitalization: TextCapitalization.sentences,
-              decoration: const InputDecoration(
-                labelText: 'Tên chuyến đi',
-                hintText: 'Ví dụ: Đà Lạt cuối năm',
+              decoration: InputDecoration(
+                labelText: tr('Tên chuyến đi'),
+                hintText: tr('Ví dụ: Đà Lạt cuối năm'),
               ),
               validator: batBuoc,
             ),
@@ -163,8 +166,8 @@ class _FormChuyenDiState extends State<FormChuyenDi> {
             TextFormField(
               controller: _noiDen,
               textCapitalization: TextCapitalization.words,
-              decoration: const InputDecoration(
-                labelText: 'Nơi đến',
+              decoration: InputDecoration(
+                labelText: tr('Nơi đến'),
                 prefixIcon: Icon(Icons.place_outlined),
               ),
               validator: batBuoc,
@@ -178,17 +181,17 @@ class _FormChuyenDiState extends State<FormChuyenDi> {
               leading: const Icon(Icons.date_range),
               title: Text(
                 _ngay == null
-                    ? 'Chọn ngày đi và ngày về'
+                    ? tr('Chọn ngày đi và ngày về')
                     : '${dinhDangNgay(_ngay!.start)} – ${dinhDangNgay(_ngay!.end)}',
               ),
               subtitle: _thieuNgay
                   ? Text(
-                      'Hãy chọn ngày đi và ngày về',
+                      tr('Hãy chọn ngày đi và ngày về'),
                       style: TextStyle(color: mau.error),
                     )
                   : _ngay == null
                   ? null
-                  : Text('${soNgay(_ngay!.start, _ngay!.end) + 1} ngày'),
+                  : Text(dem(soNgay(_ngay!.start, _ngay!.end) + 1, 'ngày')),
               onTap: _chonNgay,
             ),
             const SizedBox(height: 16),
@@ -196,8 +199,8 @@ class _FormChuyenDiState extends State<FormChuyenDi> {
               controller: _nganSach,
               keyboardType: TextInputType.number,
               inputFormatters: [NhapTien()],
-              decoration: const InputDecoration(
-                labelText: 'Ngân sách (không bắt buộc)',
+              decoration: InputDecoration(
+                labelText: tr('Ngân sách (không bắt buộc)'),
                 suffixText: 'đ',
                 prefixIcon: Icon(Icons.account_balance_wallet_outlined),
               ),
@@ -209,7 +212,7 @@ class _FormChuyenDiState extends State<FormChuyenDi> {
                 minimumSize: const Size.fromHeight(52),
               ),
               onPressed: _dangLuu ? null : _luu,
-              child: const Text('Lưu chuyến đi'),
+              child: Text(tr('Lưu chuyến đi')),
             ),
           ],
         ),

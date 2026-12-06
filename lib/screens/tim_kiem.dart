@@ -4,6 +4,7 @@ import 'package:pinmo/models/mo_hinh.dart';
 import 'package:pinmo/screens/chi_tiet_chuyen.dart';
 import 'package:pinmo/screens/nhat_ky.dart';
 import 'package:pinmo/screens/trang_chuyen_di.dart';
+import 'package:pinmo/utils/ngon_ngu.dart';
 
 /// Tìm trong chuyến đi, bài nhật ký và ghi chú ảnh; lọc mục yêu thích.
 class TrangTimKiem extends StatefulWidget {
@@ -32,15 +33,15 @@ class _TrangTimKiemState extends State<TrangTimKiem> {
         autofocus: !widget.chiYeuThich,
         textInputAction: TextInputAction.search,
         onChanged: (_) => setState(() {}),
-        decoration: const InputDecoration(
-          hintText: 'Tìm chuyến đi, nhật ký, ảnh…',
+        decoration: InputDecoration(
+          hintText: tr('Tìm chuyến đi, nhật ký, ảnh…'),
           border: InputBorder.none,
         ),
       ),
       actions: [
         if (_o.text.isNotEmpty)
           IconButton(
-            tooltip: 'Xóa chữ',
+            tooltip: tr('Xóa chữ'),
             onPressed: () => setState(_o.clear),
             icon: const Icon(Icons.close),
           ),
@@ -53,7 +54,7 @@ class _TrangTimKiemState extends State<TrangTimKiem> {
             alignment: Alignment.centerLeft,
             child: FilterChip(
               avatar: const Icon(Icons.star, color: Color(0xFFFFB300)),
-              label: const Text('Chỉ yêu thích'),
+              label: Text(tr('Chỉ yêu thích')),
               selected: _yeuThich,
               showCheckmark: false,
               onSelected: (v) => setState(() => _yeuThich = v),
@@ -72,8 +73,9 @@ class _TrangTimKiemState extends State<TrangTimKiem> {
     final q = _o.text.trim();
     if (q.isEmpty && !_yeuThich) {
       return trongRong(
-        'Gõ tên chuyến, nơi đến, tiêu đề hay ghi chú ảnh.\n'
-        'Tìm không cần gõ dấu.',
+        tr(
+          'Gõ tên chuyến, nơi đến, tiêu đề hay ghi chú ảnh.\nTìm không cần gõ dấu.',
+        ),
       );
     }
     final chuyen = _yeuThich
@@ -95,8 +97,10 @@ class _TrangTimKiemState extends State<TrangTimKiem> {
     if (chuyen.isEmpty && bai.isEmpty && anh.isEmpty) {
       return trongRong(
         _yeuThich && q.isEmpty
-            ? 'Chưa có mục yêu thích.\nBấm ☆ trên ảnh hoặc bài nhật ký để lưu vào đây.'
-            : 'Không tìm thấy "$q".',
+            ? tr(
+                'Chưa có mục yêu thích.\nBấm ☆ trên ảnh hoặc bài nhật ký để lưu vào đây.',
+              )
+            : tr('Không tìm thấy "{}".', [q]),
       );
     }
     final hom = homNay();
@@ -104,7 +108,7 @@ class _TrangTimKiemState extends State<TrangTimKiem> {
       slivers: [
         if (chuyen.isNotEmpty) ...[
           SliverToBoxAdapter(
-            child: tieuDeMuc(context, 'Chuyến đi (${chuyen.length})'),
+            child: tieuDeMuc(context, tr('Chuyến đi ({})', [chuyen.length])),
           ),
           SliverList.list(
             children: [
@@ -120,12 +124,14 @@ class _TrangTimKiemState extends State<TrangTimKiem> {
         ],
         if (bai.isNotEmpty) ...[
           SliverToBoxAdapter(
-            child: tieuDeMuc(context, 'Nhật ký (${bai.length})'),
+            child: tieuDeMuc(context, tr('Nhật ký ({})', [bai.length])),
           ),
           SliverList.list(children: [for (final n in bai) TheNhatKy(n)]),
         ],
         if (anh.isNotEmpty) ...[
-          SliverToBoxAdapter(child: tieuDeMuc(context, 'Ảnh (${anh.length})')),
+          SliverToBoxAdapter(
+            child: tieuDeMuc(context, tr('Ảnh ({})', [anh.length])),
+          ),
           SliverPadding(
             padding: const EdgeInsets.symmetric(horizontal: 16),
             sliver: SliverGrid.count(
@@ -136,7 +142,7 @@ class _TrangTimKiemState extends State<TrangTimKiem> {
                 for (final k in anh)
                   Semantics(
                     button: true,
-                    label: k.ghiChu.isEmpty ? 'Ảnh' : k.ghiChu,
+                    label: k.ghiChu.isEmpty ? tr('Ảnh') : k.ghiChu,
                     child: GestureDetector(
                       onTap: () => moTrang(context, XemKhoanhKhac(k.id!)),
                       child: AnhVuong(k.anh, bo: 10),

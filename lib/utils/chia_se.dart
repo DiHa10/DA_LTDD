@@ -7,6 +7,7 @@ import 'package:path/path.dart' as p;
 import 'package:path_provider/path_provider.dart';
 import 'package:pinmo/data/co_so_du_lieu.dart';
 import 'package:pinmo/models/mo_hinh.dart';
+import 'package:pinmo/utils/ngon_ngu.dart';
 import 'package:pinmo/utils/tien_ich.dart';
 import 'package:share_plus/share_plus.dart';
 
@@ -19,7 +20,7 @@ class NutYeuThich extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) => IconButton(
-    tooltip: yeuThich ? 'Bỏ yêu thích' : 'Yêu thích',
+    tooltip: yeuThich ? tr('Bỏ yêu thích') : tr('Yêu thích'),
     isSelected: yeuThich,
     onPressed: () => thu(context, () => csdl.datYeuThich(bang, id, !yeuThich)),
     icon: const Icon(Icons.star_border),
