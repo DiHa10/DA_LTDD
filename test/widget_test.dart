@@ -51,7 +51,7 @@ void main() {
     await t.pump();
     expect(find.text('Save'), findsOneWidget);
     expect(tr('Còn {} ngày', [5]), '5 days to go');
-    expect(tr('Ăn uống'), 'Food & drink');
+    expect(tr('Ăn uống'), 'Food');
     expect(dem(1, 'ảnh'), '1 photo');
     expect(dem(3, 'bài'), '3 entries');
     expect((await SharedPreferences.getInstance()).getString('ngon_ngu'), 'en');

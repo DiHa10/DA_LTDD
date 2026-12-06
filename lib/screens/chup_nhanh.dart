@@ -346,9 +346,16 @@ class _ChupNhanhState extends State<ChupNhanh> with WidgetsBindingObserver {
     }
     return AspectRatio(
       aspectRatio: 1,
-      child: ClipRRect(
-        borderRadius: BorderRadius.circular(40),
-        child: ColoredBox(color: Colors.white10, child: ben),
+      child: DecoratedBox(
+        position: DecorationPosition.foreground,
+        decoration: BoxDecoration(
+          border: Border.all(color: Colors.white, width: 3),
+          borderRadius: BorderRadius.circular(40),
+        ),
+        child: ClipRRect(
+          borderRadius: BorderRadius.circular(40),
+          child: ColoredBox(color: Colors.white10, child: ben),
+        ),
       ),
     );
   }

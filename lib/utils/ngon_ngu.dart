@@ -74,7 +74,7 @@ const _en = {
   'Còn {} ngày': '{} days to go',
   'Ngày {}/{}': 'Day {}/{}',
   'Ngày {} · {}': 'Day {} · {}',
-  'Ăn uống': 'Food & drink',
+  'Ăn uống': 'Food',
   'Di chuyển': 'Transport',
   'Lưu trú': 'Lodging',
   'Vui chơi': 'Activities',
