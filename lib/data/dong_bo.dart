@@ -3,8 +3,7 @@ import 'dart:convert';
 
 import 'package:cloud_firestore/cloud_firestore.dart';
 import 'package:flutter/foundation.dart';
-
-import 'co_so_du_lieu.dart';
+import 'package:pinmo/data/co_so_du_lieu.dart';
 
 /// Đồng bộ đang chạy cho tài khoản hiện tại; null khi chưa đăng nhập hoặc trong test.
 DongBo? dongBo;

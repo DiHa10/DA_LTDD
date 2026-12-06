@@ -1,8 +1,7 @@
 import 'package:flutter/services.dart';
 import 'package:material_ui/material_ui.dart';
-
-import 'tai_khoan.dart';
-import 'tien_ich.dart';
+import 'package:pinmo/data/tai_khoan.dart';
+import 'package:pinmo/utils/tien_ich.dart';
 
 class DangNhap extends StatefulWidget {
   const DangNhap({super.key});

@@ -1,13 +1,12 @@
 import 'package:firebase_core/firebase_core.dart';
 import 'package:material_ui/material_ui.dart';
-
-import 'chup_nhanh.dart';
-import 'co_so_du_lieu.dart';
-import 'dang_nhap.dart';
-import 'dong_bo.dart';
-import 'firebase_options.dart';
-import 'tai_khoan.dart';
-import 'tien_ich.dart';
+import 'package:pinmo/data/co_so_du_lieu.dart';
+import 'package:pinmo/data/dong_bo.dart';
+import 'package:pinmo/data/tai_khoan.dart';
+import 'package:pinmo/firebase_options.dart';
+import 'package:pinmo/screens/chup_nhanh.dart';
+import 'package:pinmo/screens/dang_nhap.dart';
+import 'package:pinmo/utils/tien_ich.dart';
 
 Future<void> main() async {
   WidgetsFlutterBinding.ensureInitialized();

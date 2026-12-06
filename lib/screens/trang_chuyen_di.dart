@@ -1,15 +1,14 @@
 import 'dart:io';
 
 import 'package:material_ui/material_ui.dart';
-
-import 'chi_tiet_chuyen.dart';
-import 'co_so_du_lieu.dart';
-import 'dong_bo.dart';
-import 'form_chuyen_di.dart';
-import 'mo_hinh.dart';
-import 'tai_khoan.dart';
-import 'tien_ich.dart';
-import 'tim_kiem.dart';
+import 'package:pinmo/data/co_so_du_lieu.dart';
+import 'package:pinmo/data/dong_bo.dart';
+import 'package:pinmo/data/tai_khoan.dart';
+import 'package:pinmo/models/mo_hinh.dart';
+import 'package:pinmo/screens/chi_tiet_chuyen.dart';
+import 'package:pinmo/screens/form_chuyen_di.dart';
+import 'package:pinmo/screens/tim_kiem.dart';
+import 'package:pinmo/utils/tien_ich.dart';
 
 Future<void> moForm(BuildContext context, [ChuyenDi? cu]) => Navigator.push(
   context,

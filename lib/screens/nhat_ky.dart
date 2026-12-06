@@ -2,12 +2,11 @@ import 'dart:io';
 
 import 'package:image_picker/image_picker.dart';
 import 'package:material_ui/material_ui.dart';
-
-import 'chi_tiet_chuyen.dart';
-import 'chia_se.dart';
-import 'co_so_du_lieu.dart';
-import 'mo_hinh.dart';
-import 'tien_ich.dart';
+import 'package:pinmo/data/co_so_du_lieu.dart';
+import 'package:pinmo/models/mo_hinh.dart';
+import 'package:pinmo/screens/chi_tiet_chuyen.dart';
+import 'package:pinmo/utils/chia_se.dart';
+import 'package:pinmo/utils/tien_ich.dart';
 
 const _toiDaAnh = 10;
 

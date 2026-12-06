@@ -72,7 +72,7 @@ Pinmo giữ lại từng khoảnh khắc của chuyến đi, ngay trên điện 
 Mở app là thấy máy ảnh. Chụp, gõ một dòng ghi chú, lưu vào đúng chuyến đi.
 
 📖 NHẬT KÝ
-Viết nhật ký kèm tối đa 10 ảnh, chọn tâm trạng và thời tiết. Xem lại theo dòng thời gian hoặc album.
+Viết nhật ký kèm tối đa 10 ảnh, chọn tâm trạng và thời tiết. Xem lại ảnh và nhật ký theo dòng thời gian từng ngày.
 
 🗓️ LỊCH TRÌNH
 Lên việc cần làm cho từng ngày, có giờ cụ thể, đánh dấu khi đã xong.

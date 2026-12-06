@@ -5,13 +5,13 @@ import 'dart:ui' as ui;
 
 import 'package:flutter_test/flutter_test.dart';
 import 'package:material_ui/material_ui.dart';
-import 'package:pinmo/chia_se.dart';
-import 'package:pinmo/co_so_du_lieu.dart';
-import 'package:pinmo/ke_hoach.dart';
+import 'package:pinmo/data/co_so_du_lieu.dart';
+import 'package:pinmo/data/tai_khoan.dart';
 import 'package:pinmo/main.dart';
-import 'package:pinmo/mo_hinh.dart';
-import 'package:pinmo/tai_khoan.dart';
-import 'package:pinmo/tien_ich.dart';
+import 'package:pinmo/models/mo_hinh.dart';
+import 'package:pinmo/screens/ke_hoach.dart';
+import 'package:pinmo/utils/chia_se.dart';
+import 'package:pinmo/utils/tien_ich.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 import 'package:sqflite_common_ffi/sqflite_ffi.dart';
 

@@ -3,13 +3,12 @@ import 'dart:io';
 import 'package:camera/camera.dart';
 import 'package:flutter/services.dart';
 import 'package:material_ui/material_ui.dart';
-
-import 'chi_tiet_chuyen.dart';
-import 'co_so_du_lieu.dart';
-import 'form_chuyen_di.dart';
-import 'mo_hinh.dart';
-import 'tien_ich.dart';
-import 'trang_chuyen_di.dart';
+import 'package:pinmo/data/co_so_du_lieu.dart';
+import 'package:pinmo/models/mo_hinh.dart';
+import 'package:pinmo/screens/chi_tiet_chuyen.dart';
+import 'package:pinmo/screens/form_chuyen_di.dart';
+import 'package:pinmo/screens/trang_chuyen_di.dart';
+import 'package:pinmo/utils/tien_ich.dart';
 
 /// Chụp nhanh kiểu Locket: khung vuông, ghi chú ngắn, tự gắn giờ và địa điểm.
 /// [trangDau]: là màn hình mở đầu, có chọn chuyến, tài khoản, lịch sử.

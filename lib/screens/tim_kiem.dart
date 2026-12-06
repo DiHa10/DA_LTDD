@@ -1,10 +1,9 @@
 import 'package:material_ui/material_ui.dart';
-
-import 'chi_tiet_chuyen.dart';
-import 'co_so_du_lieu.dart';
-import 'mo_hinh.dart';
-import 'nhat_ky.dart';
-import 'trang_chuyen_di.dart';
+import 'package:pinmo/data/co_so_du_lieu.dart';
+import 'package:pinmo/models/mo_hinh.dart';
+import 'package:pinmo/screens/chi_tiet_chuyen.dart';
+import 'package:pinmo/screens/nhat_ky.dart';
+import 'package:pinmo/screens/trang_chuyen_di.dart';
 
 /// Tìm trong chuyến đi, bài nhật ký và ghi chú ảnh; lọc mục yêu thích.
 class TrangTimKiem extends StatefulWidget {

@@ -1,15 +1,14 @@
 import 'dart:io';
 
 import 'package:material_ui/material_ui.dart';
-
-import 'chia_se.dart';
-import 'chup_nhanh.dart';
-import 'co_so_du_lieu.dart';
-import 'ke_hoach.dart';
-import 'mo_hinh.dart';
-import 'nhat_ky.dart';
-import 'tien_ich.dart';
-import 'trang_chuyen_di.dart';
+import 'package:pinmo/data/co_so_du_lieu.dart';
+import 'package:pinmo/models/mo_hinh.dart';
+import 'package:pinmo/screens/chup_nhanh.dart';
+import 'package:pinmo/screens/ke_hoach.dart';
+import 'package:pinmo/screens/nhat_ky.dart';
+import 'package:pinmo/screens/trang_chuyen_di.dart';
+import 'package:pinmo/utils/chia_se.dart';
+import 'package:pinmo/utils/tien_ich.dart';
 
 Future<void> moTrang(BuildContext context, Widget trang) =>
     Navigator.push(context, MaterialPageRoute<void>(builder: (_) => trang));
