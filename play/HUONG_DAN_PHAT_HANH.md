@@ -4,7 +4,7 @@ Thư mục này gồm:
 
 - `chinh_sach_bao_mat.html`: trang chính sách quyền riêng tư (cần điền email rồi đăng lên một địa chỉ công khai).
 - `feature_graphic_1024x500.png`: ảnh bìa cho trang cửa hàng.
-- `screenshots/`: ảnh chụp màn hình **bản nháp**, chụp trên máy ảo (ảnh camera giả, chữ không dấu). Nên chụp lại trên S23+ với ảnh thật.
+- `screenshots/`: ảnh chụp màn hình trên S23+, đã cắt bỏ thanh trạng thái, cỡ 1080×2160 (tỉ lệ 2:1).
 - Icon 512×512: `assets/logo/pinmo_play_512.png`.
 
 ## 1. Việc bạn phải tự làm
@@ -127,7 +127,7 @@ Các loại dữ liệu cần khai báo:
 
 ## 5. Kiểm tra trước khi nộp
 
-- [ ] Chụp lại ảnh màn hình trên điện thoại thật, với ảnh và chữ tiếng Việt có dấu. Cần ít nhất 2 ảnh; cạnh dài không quá 2 lần cạnh ngắn.
+- [x] Chụp lại ảnh màn hình trên điện thoại thật (đã có 7 ảnh trong `screenshots/`).
 - [ ] Đã điền email trong chính sách bảo mật và đăng trang lên mạng.
 - [ ] Đã tạo `key.properties` và build AAB thành công.
 - [ ] Đã cài bản release lên S23+ và thử chụp ảnh, nhật ký, chia sẻ.
