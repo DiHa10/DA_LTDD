@@ -2,6 +2,7 @@ import 'dart:io';
 import 'dart:math';
 import 'dart:ui' as ui;
 
+import 'package:gal/gal.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:path/path.dart' as p;
 import 'package:path_provider/path_provider.dart';
@@ -11,20 +12,27 @@ import 'package:pinmo/utils/ngon_ngu.dart';
 import 'package:pinmo/utils/tien_ich.dart';
 import 'package:share_plus/share_plus.dart';
 
-/// Nút ⭐ cho ảnh ('khoanh_khac') hoặc bài nhật ký ('nhat_ky').
-class NutYeuThich extends StatelessWidget {
-  final String bang;
-  final int id;
-  final bool yeuThich;
-  const NutYeuThich(this.bang, this.id, this.yeuThich, {super.key});
+/// Nút lưu ảnh [ten] vào album Pinmo trong Thư viện ảnh của máy.
+class NutLuuVeMay extends StatelessWidget {
+  final String ten;
+  const NutLuuVeMay(this.ten, {super.key});
+
+  Future<void> _luu(BuildContext context) async {
+    final xong = await thu(context, () async {
+      try {
+        await Gal.putImage(csdl.duongDanAnh(ten), album: 'Pinmo');
+      } on GalException {
+        throw LoiNguoiDung(tr('Không lưu được ảnh'));
+      }
+    });
+    if (xong && context.mounted) baoLoi(context, tr('Đã lưu vào máy'));
+  }
 
   @override
   Widget build(BuildContext context) => IconButton(
-    tooltip: yeuThich ? tr('Bỏ yêu thích') : tr('Yêu thích'),
-    isSelected: yeuThich,
-    onPressed: () => thu(context, () => csdl.datYeuThich(bang, id, !yeuThich)),
-    icon: const Icon(Icons.star_border),
-    selectedIcon: const Icon(Icons.star, color: Color(0xFFFFB300)),
+    tooltip: tr('Lưu về máy'),
+    onPressed: () => _luu(context),
+    icon: const Icon(Icons.download),
   );
 }
 
@@ -84,28 +92,6 @@ Future<void> chiaSeKhoanhKhac(BuildContext context, KhoanhKhac k) =>
             if (k.diaDiem.isNotEmpty) '📍 ${k.diaDiem}',
             _dongChuyen(k.chuyenId, k.thoiGian),
           ].join('\n'),
-        ),
-      );
-    });
-
-/// Gửi nội dung bài nhật ký kèm các ảnh trong bài.
-Future<void> chiaSeNhatKy(BuildContext context, NhatKy n) =>
-    thu(context, () async {
-      await SharePlus.instance.share(
-        ShareParams(
-          subject: n.tieuDe,
-          text: [
-            n.tieuDe,
-            [
-              _dongChuyen(n.chuyenId, n.thoiGian),
-              if (n.diaDiem.isNotEmpty) '📍 ${n.diaDiem}',
-              ?n.tamTrang,
-              ?n.thoiTiet,
-            ].join(' · '),
-            '',
-            n.noiDung,
-          ].join('\n'),
-          files: [for (final a in n.anh) XFile(csdl.duongDanAnh(a))],
         ),
       );
     });

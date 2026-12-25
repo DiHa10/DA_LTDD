@@ -4,7 +4,6 @@ import 'package:material_ui/material_ui.dart';
 import 'package:pinmo/data/co_so_du_lieu.dart';
 import 'package:pinmo/models/mo_hinh.dart';
 import 'package:pinmo/screens/chup_nhanh.dart';
-import 'package:pinmo/screens/ke_hoach.dart';
 import 'package:pinmo/screens/nhat_ky.dart';
 import 'package:pinmo/screens/trang_chuyen_di.dart';
 import 'package:pinmo/utils/chia_se.dart';
@@ -68,28 +67,14 @@ Widget tieuDeMuc(BuildContext context, String chu) => Padding(
   child: Text(chu, style: Theme.of(context).textTheme.titleMedium),
 );
 
-/// Chi tiết chuyến: ảnh bìa thu gọn khi cuộn, 3 mục ở thanh dưới, một nút "+" để thêm.
-class TrangChiTiet extends StatefulWidget {
+/// Chi tiết chuyến: ảnh bìa thu gọn khi cuộn, dòng thời gian, một nút "+" để thêm.
+class TrangChiTiet extends StatelessWidget {
   final int chuyenId;
   const TrangChiTiet(this.chuyenId, {super.key});
 
-  @override
-  State<TrangChiTiet> createState() => _TrangChiTietState();
-}
-
-class _TrangChiTietState extends State<TrangChiTiet> {
-  /// 0 Kỷ niệm, 1 Kế hoạch, 2 Chi tiêu.
-  int _muc = 0;
-
-  /// Kỷ niệm: 0 tất cả (dòng thời gian), 1 ảnh, 2 nhật ký.
-  int _loc = 0;
-
-  /// Kế hoạch: 0 lịch trình, 1 hành lý.
-  int _ke = 0;
-
-  Future<void> _them(ChuyenDi c) async {
+  Future<void> _them(BuildContext trang, ChuyenDi c) async {
     final viec = await showModalBottomSheet<VoidCallback>(
-      context: context,
+      context: trang,
       showDragHandle: true,
       builder: (context) {
         Widget dong(IconData icon, String chu, VoidCallback lam) => ListTile(
@@ -104,22 +89,12 @@ class _TrangChiTietState extends State<TrangChiTiet> {
               dong(
                 Icons.photo_camera_rounded,
                 tr('Chụp nhanh'),
-                () => moTrang(this.context, ChupNhanh(chuyenId: c.id)),
+                () => moTrang(trang, ChupNhanh(chuyenId: c.id)),
               ),
               dong(
                 Icons.edit_note_rounded,
                 tr('Viết nhật ký'),
-                () => moTrang(this.context, FormNhatKy(chuyenId: c.id!)),
-              ),
-              dong(
-                Icons.luggage_rounded,
-                tr('Thêm đồ'),
-                () => TabHanhLy.them(this.context, c.id!),
-              ),
-              dong(
-                Icons.payments_rounded,
-                tr('Thêm chi tiêu'),
-                () => TabChiTieu.sua(this.context, c),
+                () => moTrang(trang, FormNhatKy(chuyenId: c.id!)),
               ),
             ],
           ),
@@ -129,51 +104,11 @@ class _TrangChiTietState extends State<TrangChiTiet> {
     viec?.call();
   }
 
-  Widget _chon(List<String> nhan, int dang, ValueChanged<int> doi) => Padding(
-    padding: const EdgeInsets.fromLTRB(16, 12, 16, 0),
-    child: Wrap(
-      spacing: 8,
-      children: [
-        for (final (i, t) in nhan.indexed)
-          ChoiceChip(
-            label: Text(t),
-            selected: dang == i,
-            showCheckmark: false,
-            onSelected: (_) => setState(() => doi(i)),
-          ),
-      ],
-    ),
-  );
-
-  Widget _noiDung(ChuyenDi c) => switch (_muc) {
-    0 => Column(
-      crossAxisAlignment: CrossAxisAlignment.stretch,
-      children: [
-        _chon([tr('Tất cả'), tr('Ảnh'), tr('Nhật ký')], _loc, (i) => _loc = i),
-        Expanded(
-          child: switch (_loc) {
-            1 => _TabAnh(c),
-            2 => TabNhatKy(c),
-            _ => TabTimeline(c),
-          },
-        ),
-      ],
-    ),
-    1 => Column(
-      crossAxisAlignment: CrossAxisAlignment.stretch,
-      children: [
-        _chon([tr('Lịch trình'), tr('Hành lý')], _ke, (i) => _ke = i),
-        Expanded(child: _ke == 0 ? TabLichTrinh(c) : TabHanhLy(c)),
-      ],
-    ),
-    _ => TabChiTieu(c),
-  };
-
   @override
   Widget build(BuildContext context) => ListenableBuilder(
     listenable: csdl,
     builder: (context, _) {
-      final c = csdl.timChuyen(widget.chuyenId);
+      final c = csdl.timChuyen(chuyenId);
       // Chuyến vừa bị xóa: trang sẽ được đóng ngay sau đó.
       if (c == null) return const Scaffold();
       final mau = Theme.of(context).colorScheme;
@@ -204,33 +139,13 @@ class _TrangChiTietState extends State<TrangChiTiet> {
             padding: EdgeInsets.only(
               top: MediaQuery.paddingOf(context).top + kToolbarHeight,
             ),
-            child: _noiDung(c),
+            child: TabTimeline(c),
           ),
         ),
         floatingActionButton: FloatingActionButton(
           tooltip: tr('Thêm'),
-          onPressed: () => _them(c),
+          onPressed: () => _them(context, c),
           child: const Icon(Icons.add_rounded),
-        ),
-        bottomNavigationBar: NavigationBar(
-          selectedIndex: _muc,
-          onDestinationSelected: (i) => setState(() => _muc = i),
-          destinations: [
-            NavigationDestination(
-              icon: Icon(Icons.photo_library_outlined),
-              selectedIcon: Icon(Icons.photo_library_rounded),
-              label: tr('Kỷ niệm'),
-            ),
-            NavigationDestination(
-              icon: Icon(Icons.checklist_rounded),
-              label: tr('Kế hoạch'),
-            ),
-            NavigationDestination(
-              icon: Icon(Icons.account_balance_wallet_outlined),
-              selectedIcon: Icon(Icons.account_balance_wallet_rounded),
-              label: tr('Chi tiêu'),
-            ),
-          ],
         ),
       );
     },
@@ -252,7 +167,6 @@ class _BiaChiTiet extends StatelessWidget {
     final chu = Theme.of(context).textTheme;
     final soAnh = csdl.khoanhKhacCua(c.id!).length;
     final soBai = csdl.nhatKyCua(c.id!).length;
-    final chi = csdl.chiTieuCua(c.id!).fold(0, (s, x) => s + x.soTien);
     const trang = TextStyle(color: Colors.white);
     return Stack(
       fit: StackFit.expand,
@@ -316,12 +230,6 @@ class _BiaChiTiet extends StatelessWidget {
                           Icons.menu_book_rounded,
                           dem(soBai, 'bài'),
                         ),
-                        if (chi > 0)
-                          nhanSo(
-                            context,
-                            Icons.payments_rounded,
-                            dinhDangTien(chi),
-                          ),
                       ],
                     ),
                   ],
@@ -353,94 +261,6 @@ class _BiaChiTiet extends StatelessWidget {
   }
 }
 
-class _TabAnh extends StatelessWidget {
-  final ChuyenDi c;
-  const _TabAnh(this.c);
-
-  @override
-  Widget build(BuildContext context) {
-    final ds = csdl.khoanhKhacCua(c.id!);
-    if (ds.isEmpty) {
-      return trongRong(tr('Chưa có ảnh nào.\nBấm + rồi chọn "Chụp nhanh".'));
-    }
-    return CustomScrollView(
-      slivers: [
-        for (final MapEntry(key: ngay, value: anh) in theoNgay(
-          ds,
-          (k) => k.thoiGian,
-        ).entries) ...[
-          SliverToBoxAdapter(child: tieuDeMuc(context, tieuDeNgay(c, ngay))),
-          SliverPadding(
-            padding: const EdgeInsets.symmetric(horizontal: 16),
-            sliver: SliverGrid.count(
-              crossAxisCount: 3,
-              mainAxisSpacing: 6,
-              crossAxisSpacing: 6,
-              children: [for (final k in anh) _OAnh(k)],
-            ),
-          ),
-        ],
-        const SliverToBoxAdapter(child: SizedBox(height: 96)),
-      ],
-    );
-  }
-}
-
-class _OAnh extends StatelessWidget {
-  final KhoanhKhac k;
-  const _OAnh(this.k);
-
-  @override
-  Widget build(BuildContext context) => Semantics(
-    button: true,
-    label: k.ghiChu.isEmpty
-        ? tr('Ảnh lúc {}', [dinhDangGio(k.thoiGian)])
-        : k.ghiChu,
-    child: GestureDetector(
-      onTap: () => moTrang(context, XemKhoanhKhac(k.id!)),
-      child: Stack(
-        fit: StackFit.expand,
-        clipBehavior: Clip.antiAlias,
-        children: [
-          AnhVuong(k.anh, bo: 10),
-          if (k.ghiChu.isNotEmpty)
-            Positioned(
-              left: 6,
-              right: 6,
-              bottom: 6,
-              child: Container(
-                padding: const EdgeInsets.symmetric(horizontal: 6, vertical: 2),
-                decoration: BoxDecoration(
-                  color: Colors.black54,
-                  borderRadius: BorderRadius.circular(8),
-                ),
-                child: Text(
-                  k.ghiChu,
-                  maxLines: 1,
-                  overflow: TextOverflow.ellipsis,
-                  textAlign: TextAlign.center,
-                  style: const TextStyle(color: Colors.white, fontSize: 11),
-                ),
-              ),
-            ),
-          if (k.nhatKyId != null)
-            const Positioned(
-              right: 4,
-              top: 4,
-              child: Icon(Icons.menu_book, color: Colors.white, size: 18),
-            ),
-          if (k.yeuThich)
-            const Positioned(
-              left: 4,
-              top: 4,
-              child: Icon(Icons.star, color: Color(0xFFFFB300), size: 18),
-            ),
-        ],
-      ),
-    ),
-  );
-}
-
 class XemKhoanhKhac extends StatelessWidget {
   final int id;
   const XemKhoanhKhac(this.id, {super.key});
@@ -469,12 +289,12 @@ class XemKhoanhKhac extends StatelessWidget {
       return Scaffold(
         appBar: AppBar(
           actions: [
-            NutYeuThich('khoanh_khac', k.id!, k.yeuThich),
             IconButton(
               tooltip: tr('Chia sẻ'),
               onPressed: () => chiaSeKhoanhKhac(context, k),
               icon: const Icon(Icons.share_outlined),
             ),
+            NutLuuVeMay(k.anh),
             IconButton(
               tooltip: tr('Xóa ảnh'),
               onPressed: () => _xoa(context, k),

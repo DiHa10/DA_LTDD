@@ -60,7 +60,7 @@ Pinmo – Nhật ký du lịch
 **Mô tả ngắn** (tối đa 80 ký tự):
 
 ```
-Chụp nhanh, viết nhật ký, lên lịch trình và quản lý chi tiêu cho mỗi chuyến đi.
+Chụp nhanh và viết nhật ký cho mỗi chuyến đi.
 ```
 
 **Mô tả đầy đủ:**
@@ -69,25 +69,16 @@ Chụp nhanh, viết nhật ký, lên lịch trình và quản lý chi tiêu cho
 Pinmo giữ lại từng khoảnh khắc của chuyến đi, ngay trên điện thoại của bạn.
 
 📸 CHỤP NHANH
-Mở app là thấy máy ảnh. Chụp, gõ một dòng ghi chú, lưu vào đúng chuyến đi.
+Mở app là thấy máy ảnh. Zoom, chụp, gõ một dòng ghi chú là ảnh vào chuyến đi.
 
 📖 NHẬT KÝ
 Viết nhật ký kèm tối đa 10 ảnh, chọn tâm trạng và thời tiết. Xem lại ảnh và nhật ký theo dòng thời gian từng ngày.
 
-🗓️ LỊCH TRÌNH
-Lên việc cần làm cho từng ngày, có giờ cụ thể, đánh dấu khi đã xong.
+📤 LƯU VÀ CHIA SẺ
+Lưu ảnh về máy hoặc gửi ảnh vuông cho bạn bè qua ứng dụng bạn chọn.
 
-🧳 HÀNH LÝ
-Danh sách gợi ý sẵn theo nhóm: giấy tờ, quần áo, vệ sinh, điện tử. Đánh dấu món đã soạn.
-
-💰 CHI TIÊU
-Ghi từng khoản chi theo danh mục, đặt ngân sách, xem biểu đồ tròn và số tiền còn lại.
-
-🔎 TÌM KIẾM VÀ YÊU THÍCH
-Tìm chuyến đi, nhật ký, ảnh mà không cần gõ dấu. Gắn sao cho những khoảnh khắc đáng nhớ.
-
-📤 CHIA SẺ
-Gửi ảnh vuông hoặc bài nhật ký cho bạn bè qua ứng dụng bạn chọn.
+🌐 HAI NGÔN NGỮ
+Đổi tiếng Việt hoặc tiếng Anh ngay trong menu Tài khoản.
 
 🔒 RIÊNG TƯ
 Ảnh chỉ nằm trên máy của bạn; nhật ký được sao lưu riêng theo tài khoản. Không quảng cáo, không theo dõi.
@@ -120,14 +111,14 @@ Các loại dữ liệu cần khai báo:
 ## 4. Các mục khai báo khác
 
 - **Quảng cáo:** Không có quảng cáo.
-- **Quyền truy cập ứng dụng:** Cần đăng nhập. Tạo sẵn một tài khoản thử (email + mật khẩu) và điền vào mục này cho người duyệt.
+- **Quyền truy cập ứng dụng:** Cần đăng nhập. App chỉ đăng nhập bằng Google, nên tạo sẵn một tài khoản Google dùng riêng để thử, không bật xác minh 2 bước, và điền vào mục này cho người duyệt.
 - **Phân loại nội dung:** Ứng dụng tiện ích hoặc nhật ký, không có bạo lực, không có cờ bạc. Người dùng **không** tương tác với nhau trong app.
 - **Đối tượng mục tiêu:** từ 13 tuổi trở lên.
 - **Quyền nhạy cảm:** chỉ có CAMERA (cộng INTERNET để đăng nhập và đồng bộ). App không xin quyền vị trí, đọc bộ nhớ hay ghi âm.
 
 ## 5. Kiểm tra trước khi nộp
 
-- [x] Chụp lại ảnh màn hình trên điện thoại thật (đã có 7 ảnh trong `screenshots/`).
+- [x] Chụp lại ảnh màn hình trên điện thoại thật (đã có 7 ảnh trong `screenshots/`). Từ bản 1.0.0+4 phải bỏ ảnh 5, 6, 7 và chụp lại ảnh 1 đến 4.
 - [ ] Đã điền email trong chính sách bảo mật và đăng trang lên mạng.
 - [ ] Đã tạo `key.properties` và build AAB thành công.
 - [ ] Đã cài bản release lên S23+ và thử chụp ảnh, nhật ký, chia sẻ.

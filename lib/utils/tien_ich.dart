@@ -1,4 +1,3 @@
-import 'package:flutter/services.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:pinmo/utils/ngon_ngu.dart';
 
@@ -73,56 +72,6 @@ class DongDiaDiem extends StatelessWidget {
       ],
     ),
   );
-}
-
-/// Chuỗi chữ số thêm dấu chấm ngăn nghìn: "1500000" -> "1.500.000".
-String chamNghin(String so) {
-  final b = StringBuffer();
-  for (var i = 0; i < so.length; i++) {
-    if (i > 0 && (so.length - i) % 3 == 0) b.write('.');
-    b.write(so[i]);
-  }
-  return b.toString();
-}
-
-/// Số tiền trong ô nhập ("1.500.000") ra số; trống hoặc sai thì null.
-int? docTien(String chu) => int.tryParse(chu.replaceAll('.', ''));
-
-/// Ô nhập tiền: chỉ nhận chữ số, tự chèn dấu chấm ngăn nghìn khi gõ.
-class NhapTien extends TextInputFormatter {
-  @override
-  TextEditingValue formatEditUpdate(TextEditingValue cu, TextEditingValue moi) {
-    final khongSo = RegExp(r'\D');
-    final so = moi.text
-        .replaceAll(khongSo, '')
-        .replaceFirst(RegExp(r'^0+(?=\d)'), '');
-    if (so.isEmpty) return TextEditingValue.empty;
-    final chu = chamNghin(so);
-    // Giữ con trỏ sau đúng chữ số đó: đếm số chữ số bên phải con trỏ.
-    final cuoi = moi.selection.end.clamp(0, moi.text.length);
-    var phai = moi.text.substring(cuoi).replaceAll(khongSo, '').length;
-    var viTri = chu.length;
-    while (phai > 0 && viTri > 0) {
-      viTri--;
-      if (chu[viTri] != '.') phai--;
-    }
-    while (viTri > 0 && chu[viTri - 1] == '.') {
-      viTri--;
-    }
-    return TextEditingValue(
-      text: chu,
-      selection: TextSelection.collapsed(offset: viTri),
-    );
-  }
-}
-
-/// Ô tiền: trống thì cho qua, có thì phải là số dương không quá 1.000 tỷ.
-String? kiemTien(String? v) {
-  if ((v ?? '').isEmpty) return null;
-  final so = docTien(v!);
-  return so == null || so <= 0 || so > 1000000000000
-      ? tr('Số tiền không hợp lệ')
-      : null;
 }
 
 /// Giao diện chung: phông tròn Nunito, chữ to hơn 12% và đậm hơn mặc định.

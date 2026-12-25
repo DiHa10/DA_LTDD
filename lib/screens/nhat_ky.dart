@@ -336,12 +336,6 @@ class XemNhatKy extends StatelessWidget {
         appBar: AppBar(
           title: Text(tr('Nhật ký')),
           actions: [
-            NutYeuThich('nhat_ky', n.id!, n.yeuThich),
-            IconButton(
-              tooltip: tr('Chia sẻ'),
-              onPressed: () => chiaSeNhatKy(context, n),
-              icon: const Icon(Icons.share_outlined),
-            ),
             IconButton(
               tooltip: tr('Sửa bài'),
               onPressed: () =>
@@ -396,92 +390,7 @@ class XemNhatKy extends StatelessWidget {
   );
 }
 
-/// Thẻ tóm tắt một bài nhật ký.
-class TheNhatKy extends StatelessWidget {
-  final NhatKy n;
-  const TheNhatKy(this.n, {super.key});
-
-  @override
-  Widget build(BuildContext context) {
-    final chu = Theme.of(context).textTheme;
-    return Card(
-      clipBehavior: Clip.antiAlias,
-      margin: const EdgeInsets.fromLTRB(16, 0, 16, 10),
-      child: InkWell(
-        onTap: () => moTrang(context, XemNhatKy(n.id!)),
-        child: Padding(
-          padding: const EdgeInsets.all(12),
-          child: Row(
-            crossAxisAlignment: CrossAxisAlignment.start,
-            spacing: 12,
-            children: [
-              if (n.anh.isNotEmpty)
-                SizedBox(width: 72, child: AnhVuong(n.anh.first, bo: 12)),
-              Expanded(
-                child: Column(
-                  crossAxisAlignment: CrossAxisAlignment.start,
-                  spacing: 2,
-                  children: [
-                    Text(
-                      n.tieuDe,
-                      maxLines: 1,
-                      overflow: TextOverflow.ellipsis,
-                      style: chu.titleMedium,
-                    ),
-                    Text(
-                      [
-                        if (n.yeuThich) '⭐',
-                        dinhDangGio(n.thoiGian),
-                        if (_camXuc(n).isNotEmpty) _camXuc(n),
-                        if (n.anh.length > 1) dem(n.anh.length, 'ảnh'),
-                      ].join(' · '),
-                      style: chu.bodySmall,
-                    ),
-                    Text(
-                      n.noiDung,
-                      maxLines: 2,
-                      overflow: TextOverflow.ellipsis,
-                    ),
-                  ],
-                ),
-              ),
-            ],
-          ),
-        ),
-      ),
-    );
-  }
-}
-
-/// CN 8: nhật ký theo ngày.
-class TabNhatKy extends StatelessWidget {
-  final ChuyenDi c;
-  const TabNhatKy(this.c, {super.key});
-
-  @override
-  Widget build(BuildContext context) {
-    final ds = csdl.nhatKyCua(c.id!);
-    if (ds.isEmpty) {
-      return trongRong(
-        tr('Chưa có bài nhật ký.\nBấm + rồi chọn "Viết nhật ký".'),
-      );
-    }
-    return ListView(
-      padding: const EdgeInsets.only(bottom: 96),
-      children: [
-        for (final MapEntry(key: ngay, value: bai) in theoNgay(
-          ds,
-          (n) => n.thoiGian,
-        ).entries) ...[
-          tieuDeMuc(context, tieuDeNgay(c, ngay)),
-          for (final n in bai) TheNhatKy(n),
-        ],
-      ],
-    );
-  }
-}
-
-/// CN 12: dòng thời gian gộp ảnh chụp nhanh và bài nhật ký, cũ nhất trước.
+/// Dòng thời gian gộp ảnh chụp nhanh và bài nhật ký, cũ nhất trước.
 class TabTimeline extends StatelessWidget {
   final ChuyenDi c;
   const TabTimeline(this.c, {super.key});
@@ -627,6 +536,7 @@ class _XemAnhState extends State<XemAnh> {
       backgroundColor: Colors.black,
       foregroundColor: Colors.white,
       title: Text('${_i + 1}/${widget.ds.length}'),
+      actions: [NutLuuVeMay(widget.ds[_i])],
     ),
     body: PageView(
       controller: _pc,

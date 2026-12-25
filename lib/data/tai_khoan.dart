@@ -12,7 +12,7 @@ class NguoiDung {
   final String uid;
   final String email;
 
-  /// Đăng nhập bằng Google (không có mật khẩu Pinmo).
+  /// Đăng nhập bằng Google. false: tài khoản email tạo từ bản cũ.
   final bool google;
   const NguoiDung(this.uid, this.email, {this.google = false});
 }
@@ -21,15 +21,11 @@ class NguoiDung {
 abstract class DichVuTaiKhoan {
   NguoiDung? get hienTai;
   Stream<NguoiDung?> get thayDoi;
-  Future<void> dangKy(String email, String matKhau);
-  Future<void> dangNhap(String email, String matKhau);
   Future<void> dangNhapGoogle();
-  Future<void> guiDatLai(String email);
   Future<void> dangXuat();
 
   /// Xác nhận lại danh tính ngay trước khi xóa (Firebase bắt buộc).
-  /// [matKhau] null nếu tài khoản Google.
-  Future<void> xacNhan(String? matKhau);
+  Future<void> xacNhan();
   Future<void> xoa();
 }
 
@@ -60,12 +56,6 @@ class TaiKhoan extends ChangeNotifier {
 /// Lỗi Firebase sang câu tiếng Việt cho người dùng.
 LoiNguoiDung loiTaiKhoan(FirebaseAuthException e) => LoiNguoiDung(
   switch (e.code) {
-    'invalid-credential' ||
-    'wrong-password' ||
-    'user-not-found' => tr('Sai email hoặc mật khẩu'),
-    'email-already-in-use' => tr('Email này đã có tài khoản, hãy đăng nhập'),
-    'invalid-email' => tr('Email không hợp lệ'),
-    'weak-password' => tr('Mật khẩu quá yếu, cần ít nhất 6 ký tự'),
     'network-request-failed' => tr('Không có mạng, thử lại sau'),
     'too-many-requests' => tr('Thử sai quá nhiều lần, đợi một lát rồi thử lại'),
     'user-disabled' => tr('Tài khoản đã bị khóa'),
@@ -108,22 +98,6 @@ class DichVuFirebase implements DichVuTaiKhoan {
     }
   }
 
-  @override
-  Future<void> dangKy(String email, String matKhau) => _lam(
-    () => _auth.createUserWithEmailAndPassword(
-      email: email.trim(),
-      password: matKhau,
-    ),
-  );
-
-  @override
-  Future<void> dangNhap(String email, String matKhau) => _lam(
-    () => _auth.signInWithEmailAndPassword(
-      email: email.trim(),
-      password: matKhau,
-    ),
-  );
-
   Future<AuthCredential> _theGoogle() async {
     final g = GoogleSignIn.instance;
     await (_khoiTaoGoogle ??= g.initialize(serverClientId: _webClientId));
@@ -146,12 +120,6 @@ class DichVuFirebase implements DichVuTaiKhoan {
   }
 
   @override
-  Future<void> guiDatLai(String email) {
-    _auth.setLanguageCode('vi');
-    return _lam(() => _auth.sendPasswordResetEmail(email: email.trim()));
-  }
-
-  @override
   Future<void> dangXuat() async {
     if (hienTai?.google ?? false) {
       await GoogleSignIn.instance.signOut().catchError((_) {});
@@ -160,12 +128,15 @@ class DichVuFirebase implements DichVuTaiKhoan {
   }
 
   @override
-  Future<void> xacNhan(String? matKhau) async {
-    final u = _auth.currentUser!;
-    final the = matKhau == null
-        ? await _theGoogle()
-        : EmailAuthProvider.credential(email: u.email!, password: matKhau);
-    await _lam(() => u.reauthenticateWithCredential(the));
+  Future<void> xacNhan() async {
+    // Tài khoản email từ bản cũ không xác nhận bằng Google được.
+    if (!(hienTai?.google ?? false)) {
+      throw LoiNguoiDung(
+        tr('Hãy đăng xuất rồi đăng nhập lại bằng Google trước khi xóa'),
+      );
+    }
+    final the = await _theGoogle();
+    await _lam(() => _auth.currentUser!.reauthenticateWithCredential(the));
   }
 
   @override

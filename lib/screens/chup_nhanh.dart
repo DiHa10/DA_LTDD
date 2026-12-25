@@ -12,7 +12,7 @@ import 'package:pinmo/utils/ngon_ngu.dart';
 import 'package:pinmo/utils/tien_ich.dart';
 
 /// Chụp nhanh kiểu Locket: khung vuông, ghi chú ngắn, tự gắn giờ và địa điểm.
-/// [trangDau]: là màn hình mở đầu, có chọn chuyến, tài khoản, lịch sử.
+/// [trangDau]: là màn hình mở đầu, có tên chuyến, tài khoản, lịch sử.
 /// Ngược lại chụp vào chuyến [chuyenId] rồi quay về.
 class ChupNhanh extends StatefulWidget {
   final int? chuyenId;
@@ -37,15 +37,18 @@ class _ChupNhanhState extends State<ChupNhanh> with WidgetsBindingObserver {
 
   /// Đang mở trang khác đè lên: tắt camera, không tự mở lại.
   bool _biChe = false;
+
+  /// Mức zoom đang chọn và mức tối đa camera hiện tại cho phép.
+  double _zoom = 1, _zoomMax = 1;
+  static const _mucZoom = [1.0, 1.5, 2.0, 3.0];
   FlashMode _flash = FlashMode.off;
-  late int? _chuyenId = widget.chuyenId;
   final _ghiChu = TextEditingController();
   final _diaDiem = TextEditingController();
 
-  /// Chuyến đang chọn; chuyến đã bị xóa thì quay về chuyến mặc định.
-  ChuyenDi? get _chuyen =>
-      (_chuyenId == null ? null : csdl.timChuyen(_chuyenId!)) ??
-      (widget.trangDau ? chuyenMacDinh(csdl.chuyenDi, homNay()) : null);
+  /// Chuyến được chụp vào: chuyến đã mở, hoặc chuyến mặc định ở màn mở đầu.
+  ChuyenDi? get _chuyen => widget.trangDau
+      ? chuyenMacDinh(csdl.chuyenDi, homNay())
+      : csdl.timChuyen(widget.chuyenId!);
 
   @override
   void initState() {
@@ -121,8 +124,12 @@ class _ChupNhanhState extends State<ChupNhanh> with WidgetsBindingObserver {
       await c
           .setFlashMode(_camTruoc ? FlashMode.off : _flash)
           .catchError((_) {});
+      final max = await c.getMaxZoomLevel().catchError((_) => 1.0);
+      if (!mounted || _biChe) return await c.dispose();
       setState(() {
         _cam = c;
+        _zoom = 1;
+        _zoomMax = max;
         _loi = null;
       });
     } on CameraException catch (e) {
@@ -154,6 +161,67 @@ class _ChupNhanhState extends State<ChupNhanh> with WidgetsBindingObserver {
     await _moCamera();
   }
 
+  Future<void> _doiZoom(double z) async {
+    final c = _cam;
+    if (c == null || !await thu(context, () => c.setZoomLevel(z))) return;
+    setState(() => _zoom = z);
+  }
+
+  /// Hàng nút tròn nhỏ 1x 1.5x 2x 3x; ẩn mức camera không zoom tới được.
+  Widget _nutZoom() {
+    final ds = [
+      for (final z in _mucZoom)
+        if (z <= _zoomMax) z,
+    ];
+    if (ds.length < 2) return const SizedBox.shrink();
+    return DecoratedBox(
+      decoration: const ShapeDecoration(
+        shape: StadiumBorder(),
+        color: Colors.black26,
+      ),
+      child: Padding(
+        padding: const EdgeInsets.all(3),
+        child: Row(
+          mainAxisSize: MainAxisSize.min,
+          children: [
+            for (final z in ds)
+              Semantics(
+                button: true,
+                selected: z == _zoom,
+                label: tr('Zoom {}', [_chuZoom(z)]),
+                child: GestureDetector(
+                  onTap: () => _doiZoom(z),
+                  child: Container(
+                    width: 26,
+                    height: 26,
+                    margin: const EdgeInsets.symmetric(horizontal: 2),
+                    alignment: Alignment.center,
+                    decoration: BoxDecoration(
+                      shape: BoxShape.circle,
+                      color: z == _zoom ? Colors.white : Colors.black54,
+                    ),
+                    child: Text(
+                      _chuZoom(z),
+                      style: TextStyle(
+                        fontSize: z == _zoom ? 9.5 : 8.5,
+                        fontWeight: z == _zoom
+                            ? FontWeight.w800
+                            : FontWeight.w700,
+                        color: z == _zoom ? Colors.black : Colors.white,
+                      ),
+                    ),
+                  ),
+                ),
+              ),
+          ],
+        ),
+      ),
+    );
+  }
+
+  static String _chuZoom(double z) =>
+      '${z == z.truncateToDouble() ? z.toInt() : z}x';
+
   /// Bật hoặc tắt flash khi chụp (không dùng chế độ tự động: phòng sáng thì máy không nháy).
   Future<void> _doiFlash() async {
     final moi = _flash == FlashMode.off ? FlashMode.always : FlashMode.off;
@@ -175,96 +243,6 @@ class _ChupNhanhState extends State<ChupNhanh> with WidgetsBindingObserver {
         _luc = DateTime.now();
       });
     });
-  }
-
-  Future<void> _chonChuyen() async {
-    final hom = homNay();
-    final id = await showModalBottomSheet<int>(
-      context: context,
-      showDragHandle: true,
-      isScrollControlled: true,
-      builder: (context) {
-        final m = Theme.of(context).colorScheme;
-        return SafeArea(
-          child: ConstrainedBox(
-            constraints: BoxConstraints(
-              maxHeight: MediaQuery.sizeOf(context).height * 0.7,
-            ),
-            child: ListView(
-              shrinkWrap: true,
-              padding: const EdgeInsets.fromLTRB(16, 0, 16, 16),
-              children: [
-                Padding(
-                  padding: EdgeInsets.fromLTRB(4, 0, 4, 12),
-                  child: Text(
-                    tr('Chụp vào chuyến'),
-                    style: TextStyle(fontSize: 22, fontWeight: FontWeight.w800),
-                  ),
-                ),
-                for (final c in csdl.chuyenDi.reversed)
-                  Padding(
-                    padding: const EdgeInsets.only(bottom: 8),
-                    child: ListTile(
-                      selected: c.id == _chuyen?.id,
-                      selectedTileColor: m.primaryContainer,
-                      selectedColor: m.onPrimaryContainer,
-                      shape: RoundedRectangleBorder(
-                        borderRadius: BorderRadius.circular(18),
-                      ),
-                      contentPadding: const EdgeInsets.fromLTRB(8, 4, 12, 4),
-                      leading: ClipRRect(
-                        borderRadius: BorderRadius.circular(14),
-                        child: SizedBox.square(
-                          dimension: 52,
-                          child: AnhBiaChuyen(c),
-                        ),
-                      ),
-                      title: Text(
-                        c.ten,
-                        style: const TextStyle(
-                          fontSize: 17,
-                          fontWeight: FontWeight.w800,
-                        ),
-                      ),
-                      subtitle: Text('${c.noiDen} · ${nhanTrangThai(c, hom)}'),
-                      trailing: c.id == _chuyen?.id
-                          ? const Icon(Icons.check_circle_rounded)
-                          : null,
-                      onTap: () => Navigator.pop(context, c.id),
-                    ),
-                  ),
-                ListTile(
-                  shape: RoundedRectangleBorder(
-                    borderRadius: BorderRadius.circular(18),
-                  ),
-                  contentPadding: const EdgeInsets.fromLTRB(8, 4, 12, 4),
-                  leading: SizedBox.square(
-                    dimension: 52,
-                    child: DecoratedBox(
-                      decoration: BoxDecoration(
-                        border: Border.all(color: m.outline),
-                        borderRadius: BorderRadius.circular(14),
-                      ),
-                      child: const Icon(Icons.add_rounded),
-                    ),
-                  ),
-                  title: Text(
-                    tr('Tạo chuyến mới'),
-                    style: TextStyle(fontWeight: FontWeight.w700),
-                  ),
-                  onTap: () => Navigator.pop(context, -1),
-                ),
-              ],
-            ),
-          ),
-        );
-      },
-    );
-    if (id == -1) {
-      await _sang(const FormChuyenDi());
-      return;
-    }
-    if (id != null) setState(() => _chuyenId = id);
   }
 
   void _chupLai() {
@@ -334,14 +312,25 @@ class _ChupNhanhState extends State<ChupNhanh> with WidgetsBindingObserver {
       ben = const Center(child: CircularProgressIndicator());
     } else {
       // Preview dọc có tỉ lệ 1 / aspectRatio; phủ kín khung vuông.
-      ben = FittedBox(
-        fit: BoxFit.cover,
-        clipBehavior: Clip.hardEdge,
-        child: SizedBox(
-          width: 100,
-          height: 100 * c.value.aspectRatio,
-          child: CameraPreview(c),
-        ),
+      ben = Stack(
+        fit: StackFit.expand,
+        children: [
+          FittedBox(
+            fit: BoxFit.cover,
+            clipBehavior: Clip.hardEdge,
+            child: SizedBox(
+              width: 100,
+              height: 100 * c.value.aspectRatio,
+              child: CameraPreview(c),
+            ),
+          ),
+          Positioned(
+            left: 0,
+            right: 0,
+            bottom: 12,
+            child: Center(child: _nutZoom()),
+          ),
+        ],
       );
     }
     return AspectRatio(
@@ -448,7 +437,7 @@ class _ChupNhanhState extends State<ChupNhanh> with WidgetsBindingObserver {
     ),
   ];
 
-  /// Thanh trên của màn hình mở đầu: chuyến đi, chọn chuyến, tài khoản.
+  /// Thanh trên của màn hình mở đầu: chuyến đi, tên chuyến đang chụp, tài khoản.
   Widget _thanhTren(ChuyenDi? chuyen) => Padding(
     padding: const EdgeInsets.all(8),
     child: Row(
@@ -462,47 +451,27 @@ class _ChupNhanhState extends State<ChupNhanh> with WidgetsBindingObserver {
           child: Center(
             child: chuyen == null
                 ? const SizedBox()
-                : Semantics(
-                    button: true,
-                    label: '${chuyen.ten} ▾',
-                    excludeSemantics: true,
-                    child: Material(
-                      color: nenToi,
-                      shape: const StadiumBorder(),
-                      clipBehavior: Clip.antiAlias,
-                      child: InkWell(
-                        onTap: _anh == null ? _chonChuyen : null,
-                        child: Padding(
-                          padding: const EdgeInsets.fromLTRB(14, 10, 10, 10),
-                          child: Row(
-                            mainAxisSize: MainAxisSize.min,
-                            spacing: 6,
-                            children: [
-                              const Icon(
-                                Icons.place_rounded,
-                                size: 20,
-                                color: xanhNhat,
-                              ),
-                              Flexible(
-                                child: Text(
-                                  chuyen.ten,
-                                  overflow: TextOverflow.ellipsis,
-                                  style: const TextStyle(
-                                    fontSize: 16,
-                                    fontWeight: FontWeight.w800,
-                                    color: Colors.white,
-                                  ),
-                                ),
-                              ),
-                              const Icon(
-                                Icons.expand_more_rounded,
-                                color: Colors.white70,
-                              ),
-                            ],
+                : Row(
+                    mainAxisSize: MainAxisSize.min,
+                    spacing: 6,
+                    children: [
+                      const Icon(
+                        Icons.place_rounded,
+                        size: 20,
+                        color: xanhNhat,
+                      ),
+                      Flexible(
+                        child: Text(
+                          chuyen.ten,
+                          overflow: TextOverflow.ellipsis,
+                          style: const TextStyle(
+                            fontSize: 16,
+                            fontWeight: FontWeight.w800,
+                            color: Colors.white,
                           ),
                         ),
                       ),
-                    ),
+                    ],
                   ),
           ),
         ),

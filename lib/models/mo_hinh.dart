@@ -231,17 +231,6 @@ ChuyenDi? chuyenMacDinh(List<ChuyenDi> ds, DateTime hom) {
 
 String luuNgay(DateTime d) => _luuNgay(d);
 
-/// 1250000 -> "1.250.000 đ".
-String dinhDangTien(int so) {
-  final chu = so.abs().toString();
-  final b = StringBuffer(so < 0 ? '-' : '');
-  for (var i = 0; i < chu.length; i++) {
-    if (i > 0 && (chu.length - i) % 3 == 0) b.write('.');
-    b.write(chu[i]);
-  }
-  return '$b đ';
-}
-
 /// Việc trong lịch trình một ngày. [gio] dạng "HH:mm", null nếu cả ngày.
 class LichTrinh {
   final int? id;
@@ -279,17 +268,6 @@ class LichTrinh {
   );
 }
 
-const nhomHanhLy = ['Giấy tờ', 'Quần áo', 'Vệ sinh', 'Điện tử', 'Khác'];
-
-/// Danh sách gợi ý khi checklist còn trống.
-const hanhLyGoiY = {
-  'Giấy tờ': ['CCCD / hộ chiếu', 'Vé xe / vé máy bay', 'Tiền mặt, thẻ'],
-  'Quần áo': ['Áo thun', 'Quần dài', 'Đồ ngủ', 'Áo khoác', 'Dép'],
-  'Vệ sinh': ['Bàn chải, kem đánh răng', 'Khăn tắm', 'Kem chống nắng'],
-  'Điện tử': ['Sạc điện thoại', 'Pin dự phòng', 'Tai nghe'],
-  'Khác': ['Thuốc cá nhân', 'Ô / áo mưa', 'Bình nước'],
-};
-
 class HanhLy {
   final int? id;
   final int chuyenId;
@@ -321,16 +299,6 @@ class HanhLy {
     daSoan: m['da_soan'] == 1,
   );
 }
-
-/// Danh mục chi tiêu: emoji và màu trên biểu đồ.
-const danhMucChi = {
-  'Ăn uống': ('🍜', 0xFFFF7043),
-  'Di chuyển': ('🚕', 0xFF42A5F5),
-  'Lưu trú': ('🏨', 0xFF7E57C2),
-  'Vui chơi': ('🎡', 0xFF66BB6A),
-  'Mua sắm': ('🛍️', 0xFFFFCA28),
-  'Khác': ('📦', 0xFF8D6E63),
-};
 
 class ChiTieu {
   final int? id;
@@ -370,35 +338,4 @@ class ChiTieu {
     ghiChu: m['ghi_chu'] as String,
     ngay: DateTime.parse(m['ngay'] as String),
   );
-}
-
-/// Tổng tiền theo danh mục, theo thứ tự [danhMucChi], bỏ danh mục bằng 0.
-Map<String, int> tongTheoDanhMuc(List<ChiTieu> ds) {
-  final kq = {for (final d in danhMucChi.keys) d: 0};
-  for (final c in ds) {
-    kq[c.danhMuc] = (kq[c.danhMuc] ?? 0) + c.soTien;
-  }
-  return kq..removeWhere((_, v) => v == 0);
-}
-
-const _coDau =
-    'àáạảãâầấậẩẫăằắặẳẵèéẹẻẽêềếệểễìíịỉĩòóọỏõôồốộổỗơờớợởỡùúụủũưừứựửữỳýỵỷỹđ';
-const _khongDau =
-    'aaaaaaaaaaaaaaaaaeeeeeeeeeeeiiiiiooooooooooooooooouuuuuuuuuuuyyyyyd';
-
-/// Chữ thường, bỏ dấu tiếng Việt: "Phú Quốc" -> "phu quoc".
-String boDau(String s) {
-  final b = StringBuffer();
-  for (final ch in s.toLowerCase().split('')) {
-    final i = _coDau.indexOf(ch);
-    b.write(i < 0 ? ch : _khongDau[i]);
-  }
-  return b.toString();
-}
-
-/// Mọi từ trong [tuKhoa] đều có trong ít nhất một [truong], không phân biệt dấu.
-bool khop(String tuKhoa, List<String> truong) {
-  final tu = boDau(tuKhoa).split(RegExp(r'\s+')).where((t) => t.isNotEmpty);
-  final noi = boDau(truong.join(' '));
-  return tu.every(noi.contains);
 }

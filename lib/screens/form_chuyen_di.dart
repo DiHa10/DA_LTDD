@@ -20,9 +20,6 @@ class _FormChuyenDiState extends State<FormChuyenDi> {
   final _form = GlobalKey<FormState>();
   late final _ten = TextEditingController(text: widget.cu?.ten);
   late final _noiDen = TextEditingController(text: widget.cu?.noiDen);
-  late final _nganSach = TextEditingController(
-    text: chamNghin(widget.cu?.nganSach?.toString() ?? ''),
-  );
   late DateTimeRange? _ngay = widget.cu == null
       ? null
       : DateTimeRange(start: widget.cu!.ngayDi, end: widget.cu!.ngayVe);
@@ -38,7 +35,6 @@ class _FormChuyenDiState extends State<FormChuyenDi> {
   void dispose() {
     _ten.dispose();
     _noiDen.dispose();
-    _nganSach.dispose();
     super.dispose();
   }
 
@@ -88,7 +84,7 @@ class _FormChuyenDiState extends State<FormChuyenDi> {
         ngayDi: _ngay!.start,
         ngayVe: _ngay!.end,
         anhBia: daChep ?? _anhBia,
-        nganSach: docTien(_nganSach.text),
+        nganSach: widget.cu?.nganSach,
       );
       await (widget.cu == null ? csdl.themChuyen(moi) : csdl.suaChuyen(moi));
     });
@@ -193,18 +189,6 @@ class _FormChuyenDiState extends State<FormChuyenDi> {
                   ? null
                   : Text(dem(soNgay(_ngay!.start, _ngay!.end) + 1, 'ngày')),
               onTap: _chonNgay,
-            ),
-            const SizedBox(height: 16),
-            TextFormField(
-              controller: _nganSach,
-              keyboardType: TextInputType.number,
-              inputFormatters: [NhapTien()],
-              decoration: InputDecoration(
-                labelText: tr('Ngân sách (không bắt buộc)'),
-                suffixText: 'đ',
-                prefixIcon: Icon(Icons.account_balance_wallet_outlined),
-              ),
-              validator: kiemTien,
             ),
             const SizedBox(height: 24),
             FilledButton(

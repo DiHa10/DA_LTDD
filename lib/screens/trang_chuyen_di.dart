@@ -7,7 +7,6 @@ import 'package:pinmo/data/tai_khoan.dart';
 import 'package:pinmo/models/mo_hinh.dart';
 import 'package:pinmo/screens/chi_tiet_chuyen.dart';
 import 'package:pinmo/screens/form_chuyen_di.dart';
-import 'package:pinmo/screens/tim_kiem.dart';
 import 'package:pinmo/utils/ngon_ngu.dart';
 import 'package:pinmo/utils/tien_ich.dart';
 
@@ -40,62 +39,20 @@ class MenuTaiKhoan extends StatelessWidget {
     }
   }
 
-  /// Hỏi lại và xin mật khẩu (tài khoản Google thì đăng nhập Google lại).
-  /// Trả về null nếu hủy, '' nếu tài khoản Google.
-  Future<String?> _hoiXoa(BuildContext context) {
-    final google = taiKhoan.nguoiDung?.google ?? false;
-    final o = TextEditingController();
-    return showDialog<String>(
-      context: context,
-      builder: (context) => AlertDialog(
-        title: Text(tr('Xóa tài khoản?')),
-        content: Column(
-          mainAxisSize: MainAxisSize.min,
-          crossAxisAlignment: CrossAxisAlignment.start,
-          spacing: 12,
-          children: [
-            Text(
-              tr(
-                'Mọi chuyến đi, nhật ký và ảnh trên máy này và trên mây sẽ bị xóa. Không hoàn tác được.',
-              ),
-            ),
-            if (google)
-              Text(tr('Bạn sẽ cần chọn lại tài khoản Google để xác nhận.'))
-            else
-              TextField(
-                controller: o,
-                obscureText: true,
-                autofocus: true,
-                decoration: InputDecoration(
-                  labelText: tr('Mật khẩu để xác nhận'),
-                ),
-              ),
-          ],
-        ),
-        actions: [
-          TextButton(
-            onPressed: () => Navigator.pop(context),
-            child: Text(tr('Hủy')),
-          ),
-          FilledButton(
-            style: FilledButton.styleFrom(
-              backgroundColor: Theme.of(context).colorScheme.error,
-            ),
-            onPressed: () => Navigator.pop(context, google ? '' : o.text),
-            child: Text(tr('Xóa tài khoản')),
-          ),
-        ],
-      ),
-    );
-  }
-
   Future<void> _xoaTaiKhoan(BuildContext context) async {
-    final mk = await _hoiXoa(context);
-    if (mk == null || !context.mounted) return;
+    if (!await hoi(
+          context,
+          '${tr('Mọi chuyến đi, nhật ký và ảnh trên máy này và trên mây sẽ bị xóa. Không hoàn tác được.')}\n\n'
+          '${tr('Bạn sẽ cần chọn lại tài khoản Google để xác nhận.')}',
+          dongY: tr('Xóa tài khoản'),
+        ) ||
+        !context.mounted) {
+      return;
+    }
     final dv = taiKhoan.dichVu;
     await thu(context, () async {
-      // Xác nhận trước để không xóa dữ liệu rồi mới biết sai mật khẩu.
-      await dv.xacNhan(mk.isEmpty ? null : mk);
+      // Xác nhận trước để không xóa dữ liệu rồi mới biết sai tài khoản.
+      await dv.xacNhan();
       await dongBo?.xoaTrenMay();
       await csdl.xoaHet();
       await dv.xoa();
@@ -228,22 +185,7 @@ class TrangChuyenDi extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     return Scaffold(
-      appBar: AppBar(
-        title: Text(tr('Chuyến đi')),
-        actions: [
-          IconButton(
-            tooltip: tr('Yêu thích'),
-            onPressed: () =>
-                moTrang(context, const TrangTimKiem(chiYeuThich: true)),
-            icon: const Icon(Icons.star_border),
-          ),
-          IconButton(
-            tooltip: tr('Tìm kiếm'),
-            onPressed: () => moTrang(context, const TrangTimKiem()),
-            icon: const Icon(Icons.search),
-          ),
-        ],
-      ),
+      appBar: AppBar(title: Text(tr('Chuyến đi'))),
       floatingActionButton: FloatingActionButton.extended(
         onPressed: () => moForm(context),
         icon: const Icon(Icons.add),
@@ -320,7 +262,6 @@ class TheChuyenDi extends StatelessWidget {
     final chu = Theme.of(context).textTheme;
     final soAnh = csdl.khoanhKhacCua(c.id!).length;
     final soBai = csdl.nhatKyCua(c.id!).length;
-    final chi = csdl.chiTieuCua(c.id!).fold(0, (s, x) => s + x.soTien);
     const trang = TextStyle(color: Colors.white);
     return Card(
       clipBehavior: Clip.antiAlias,
@@ -463,12 +404,6 @@ class TheChuyenDi extends StatelessWidget {
                         Icons.menu_book_rounded,
                         dem(soBai, 'bài'),
                       ),
-                      if (chi > 0)
-                        nhanSo(
-                          context,
-                          Icons.payments_rounded,
-                          dinhDangTien(chi),
-                        ),
                     ],
                   ),
                 ],
@@ -481,7 +416,7 @@ class TheChuyenDi extends StatelessWidget {
   }
 }
 
-/// Viên số liệu nhỏ: icon + chữ (số ảnh, số bài, tiền đã chi).
+/// Viên số liệu nhỏ: icon + chữ (số ảnh, số bài).
 Widget nhanSo(BuildContext context, IconData icon, String chu) {
   final mau = Theme.of(context).colorScheme;
   return Container(
