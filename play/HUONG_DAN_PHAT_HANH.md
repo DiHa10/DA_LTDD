@@ -118,7 +118,7 @@ Các loại dữ liệu cần khai báo:
 
 ## 5. Kiểm tra trước khi nộp
 
-- [x] Chụp lại ảnh màn hình trên điện thoại thật (đã có 7 ảnh trong `screenshots/`). Từ bản 1.0.0+4 phải bỏ ảnh 5, 6, 7 và chụp lại ảnh 1 đến 4.
+- [x] Chụp lại ảnh màn hình trên điện thoại thật (ảnh 1 đến 4 trong `screenshots/`). Từ bản 1.0.0+4 dùng bộ ảnh trong `screenshots/v4/`.
 - [ ] Đã điền email trong chính sách bảo mật và đăng trang lên mạng.
 - [ ] Đã tạo `key.properties` và build AAB thành công.
 - [ ] Đã cài bản release lên S23+ và thử chụp ảnh, nhật ký, chia sẻ.
