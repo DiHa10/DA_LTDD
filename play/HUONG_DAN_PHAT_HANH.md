@@ -4,7 +4,7 @@ Thư mục này gồm:
 
 - `chinh_sach_bao_mat.html`: trang chính sách quyền riêng tư (cần điền email rồi đăng lên một địa chỉ công khai).
 - `feature_graphic_1024x500.png`: ảnh bìa cho trang cửa hàng.
-- `screenshots/`: ảnh chụp màn hình trên S23+, đã cắt bỏ thanh trạng thái, cỡ 1080×2160 (tỉ lệ 2:1).
+- `screenshots/v5/`: ảnh màn hình của bản 1.1.0, cỡ 1080×2160 (tỉ lệ 2:1).
 - Icon 512×512: `assets/logo/pinmo_play_512.png`.
 
 ## 1. Việc bạn phải tự làm
@@ -49,7 +49,9 @@ Kết quả: `build\app\outputs\bundle\release\app-release.aab`. Mỗi lần n�
 
 Mã ứng dụng là `com.OT.pinmo`, có chữ hoa. Mã này hợp lệ nhưng ít gặp. Sau khi đăng lên Play thì **không đổi được nữa**. Nếu muốn đổi (ví dụ thành `com.ot.pinmo`), hãy đổi trong `android/app/build.gradle.kts` **trước** lần tải lên đầu tiên.
 
-## 2. Nội dung trang cửa hàng
+## 2. Nội dung trang cửa hàng (từ bản 1.1.0)
+
+### Tiếng Việt
 
 **Tên ứng dụng** (tối đa 30 ký tự):
 
@@ -60,66 +62,90 @@ Pinmo – Nhật ký du lịch
 **Mô tả ngắn** (tối đa 80 ký tự):
 
 ```
-Chụp nhanh và viết nhật ký cho mỗi chuyến đi.
+Chụp ảnh, viết ghi chú, xem lại nhật ký theo ngày. Không cần đăng nhập.
 ```
 
 **Mô tả đầy đủ:**
 
 ```
-Pinmo giữ lại từng khoảnh khắc của chuyến đi, ngay trên điện thoại của bạn.
+Pinmo giúp bạn giữ lại từng khoảnh khắc bằng một tấm ảnh và vài dòng ghi chú.
 
-📸 CHỤP NHANH
-Mở app là thấy máy ảnh. Zoom, chụp, gõ một dòng ghi chú là ảnh vào chuyến đi.
+📸 CHỤP
+Mở app là thấy máy ảnh. Zoom 1x, 1.5x, 2x, 3x, đổi camera trước và sau.
 
-📖 NHẬT KÝ
-Viết nhật ký kèm tối đa 10 ảnh, chọn tâm trạng và thời tiết. Xem lại ảnh và nhật ký theo dòng thời gian từng ngày.
+📝 GHI CHÚ
+Chụp xong thì viết ghi chú rồi lưu vào nhật ký. Muốn viết lại thì sửa lúc nào cũng được.
 
-📤 LƯU VÀ CHIA SẺ
-Lưu ảnh về máy hoặc gửi ảnh vuông cho bạn bè qua ứng dụng bạn chọn.
-
-🌐 HAI NGÔN NGỮ
-Đổi tiếng Việt hoặc tiếng Anh ngay trong menu Tài khoản.
+📖 XEM LẠI
+Ảnh và ghi chú xếp theo từng ngày. Lưu ảnh về máy khi bạn cần.
 
 🔒 RIÊNG TƯ
-Ảnh chỉ nằm trên máy của bạn; nhật ký được sao lưu riêng theo tài khoản. Không quảng cáo, không theo dõi.
+Không cần đăng nhập, không cần mạng. Ảnh và ghi chú nằm trên máy của bạn. Không quảng cáo.
+```
+
+### Tiếng Anh
+
+**Mô tả ngắn:**
+
+```
+Take a photo, write a note, look back day by day. No sign-in needed.
+```
+
+**Mô tả đầy đủ:**
+
+```
+Pinmo helps you keep each moment with a photo and a few lines of notes.
+
+📸 CAPTURE
+Open the app and the camera is ready. Zoom 1x, 1.5x, 2x, 3x and switch between front and back cameras.
+
+📝 NOTE
+Write a note after each shot and save it to your journal. You can edit it at any time.
+
+📖 LOOK BACK
+Photos and notes are sorted by day. Save a photo to your device whenever you need it.
+
+🔒 PRIVATE
+No sign-in, no internet needed. Your photos and notes stay on your device. No ads.
+```
+
+**Ghi chú phát hành bản 1.1.0:**
+
+```
+<vi>
+- Bỏ đăng nhập, mở app là chụp ngay
+- Giao diện gọn hơn, chỉ còn chụp ảnh và nhật ký
+- Sửa lỗi ảnh camera trước bị ngược
+</vi>
 ```
 
 **Danh mục:** Du lịch & Địa phương.
 
 ## 3. Mục "An toàn dữ liệu" (Data safety)
 
-Pinmo dùng Firebase Authentication và Cloud Firestore, nên **có thu thập dữ liệu**.
+Từ bản 1.1.0, app không gửi dữ liệu ra khỏi máy.
 
 | Câu hỏi | Trả lời |
 |---|---|
-| Ứng dụng có thu thập hoặc chia sẻ dữ liệu người dùng không? | **Có** thu thập, **không** chia sẻ |
-| Dữ liệu có được mã hóa khi truyền đi không? | **Có** (HTTPS) |
-| Người dùng có thể yêu cầu xóa dữ liệu không? | **Có**, trong app (Tài khoản → Xóa tài khoản) và qua email |
+| Ứng dụng có thu thập hoặc chia sẻ dữ liệu người dùng không? | **Không** |
+| Ứng dụng có cho tạo tài khoản không? | **Không** |
 
-Các loại dữ liệu cần khai báo:
+**Khi nào được đổi mục này:** Google xét theo mọi bản đang phát hành, kể cả ở kênh thử nghiệm. Khi bản 1.0.0 còn ở một kênh nào đó thì chưa được khai "Không". Hãy đưa bản 1.1.0 lên mọi kênh đang dùng trước.
 
-| Loại dữ liệu | Thu thập | Bắt buộc | Mục đích |
-|---|---|---|---|
-| Thông tin cá nhân → Địa chỉ email | Có | Bắt buộc | Quản lý tài khoản |
-| Mã nhận dạng → Mã người dùng (User IDs) | Có | Bắt buộc | Quản lý tài khoản |
-| Nội dung trong ứng dụng → Nội dung khác do người dùng tạo | Có | Bắt buộc | Chức năng ứng dụng |
-
-Ảnh **không** khai báo, vì ảnh không rời khỏi máy. Việc người dùng tự bấm "Chia sẻ" sang app khác không tính là "chia sẻ dữ liệu".
-
-**Đường dẫn xóa tài khoản trên web:** Play Console bắt buộc phải có. Dùng chính trang chính sách bảo mật đã đăng, vì trang đó có mục "Xóa tài khoản và dữ liệu" hướng dẫn xóa qua email. Bạn phải tự xử lý những email yêu cầu xóa này.
+**Dữ liệu người dùng cũ:** email và phần chữ của người dùng bản 1.0.0 vẫn còn trên Firebase (dự án `pinmo-f2e49`). Bản mới không có nút xóa tài khoản, nên bạn phải tự xóa khi có người gửi email yêu cầu.
 
 ## 4. Các mục khai báo khác
 
 - **Quảng cáo:** Không có quảng cáo.
-- **Quyền truy cập ứng dụng:** Cần đăng nhập. App chỉ đăng nhập bằng Google, nên tạo sẵn một tài khoản Google dùng riêng để thử, không bật xác minh 2 bước, và điền vào mục này cho người duyệt.
+- **Quyền truy cập ứng dụng:** Mọi chức năng dùng được ngay, không cần đăng nhập. Xóa tài khoản Google thử đã điền trước đây.
 - **Phân loại nội dung:** Ứng dụng tiện ích hoặc nhật ký, không có bạo lực, không có cờ bạc. Người dùng **không** tương tác với nhau trong app.
 - **Đối tượng mục tiêu:** từ 13 tuổi trở lên.
-- **Quyền nhạy cảm:** chỉ có CAMERA (cộng INTERNET để đăng nhập và đồng bộ). App không xin quyền vị trí, đọc bộ nhớ hay ghi âm.
+- **Quyền nhạy cảm:** chỉ có CAMERA.
 
-## 5. Kiểm tra trước khi nộp
+## 5. Kiểm tra trước khi nộp bản 1.1.0
 
-- [x] Chụp lại ảnh màn hình trên điện thoại thật (ảnh 1 đến 4 trong `screenshots/`). Từ bản 1.0.0+4 dùng bộ ảnh trong `screenshots/v4/`.
-- [ ] Đã điền email trong chính sách bảo mật và đăng trang lên mạng.
-- [ ] Đã tạo `key.properties` và build AAB thành công.
-- [ ] Đã cài bản release lên S23+ và thử chụp ảnh, nhật ký, chia sẻ.
-- [ ] Đã thêm SHA-1 của khóa phát hành **và** của khóa ký ứng dụng do Google Play cấp (Play Console → Thiết lập → Tính toàn vẹn của ứng dụng) vào Firebase, nếu không thì nút Google không chạy trên bản tải từ Play.
+- [ ] Đã cập nhật từ bản 1.0.0 trên S23+: ảnh và nhật ký cũ vẫn còn.
+- [ ] Đã thử camera trước: ảnh lưu ra giống khung ngắm.
+- [ ] Đã thay mô tả và ảnh cửa hàng, cả tiếng Việt và tiếng Anh.
+- [ ] Đã đưa trang chính sách bảo mật mới lên GitHub Pages.
+- [ ] Đã sửa mục An toàn dữ liệu và Quyền truy cập ứng dụng.
